@@ -295,3 +295,64 @@ async def noticias(tema: str = "agro", limite: int = 8):
         if guardado:  # se a fonte falhar, devolve a última versão guardada
             return guardado["itens"][:limite]
         raise HTTPException(status_code=502, detail="Não foi possível obter as notícias.")
+
+@router.get("/noticias/clima")
+async def obter_clima(cidade: str = "Quixada,CE,Brazil"):
+    try:
+        local = cidade.replace(" ", "%20")
+
+        url = (
+            "https://weather.visualcrossing.com/"
+            f"VisualCrossingWebServices/rest/services/timeline/{local}"
+        )
+
+        parametros = {
+            "unitGroup": "metric",
+            "include": "current,days",
+            "lang": "pt",
+            "contentType": "json"
+        }
+
+        # Se você possuir uma chave, configure VISUAL_CROSSING_API_KEY
+        chave = os.getenv("VISUAL_CROSSING_API_KEY")
+        if chave:
+            parametros["key"] = chave
+
+        async with httpx.AsyncClient(timeout=20) as client:
+            resposta = await client.get(url, params=parametros)
+            resposta.raise_for_status()
+            dados = resposta.json()
+
+        atual = dados.get("currentConditions", {})
+
+        return {
+            "cidade": dados.get("resolvedAddress", cidade),
+            "temperatura": atual.get("temp"),
+            "sensacao": atual.get("feelslike"),
+            "umidade": atual.get("humidity"),
+            "vento": atual.get("windspeed"),
+            "condicao": atual.get("conditions"),
+            "icone": atual.get("icon"),
+            "previsao": [
+                {
+                    "data": dia.get("datetime"),
+                    "temp_max": dia.get("tempmax"),
+                    "temp_min": dia.get("tempmin"),
+                    "chuva": dia.get("precipprob"),
+                    "condicao": dia.get("conditions"),
+                    "icone": dia.get("icon")
+                }
+                for dia in dados.get("days", [])[:7]
+            ]
+        }
+
+    except httpx.HTTPStatusError as erro:
+        raise HTTPException(
+            status_code=erro.response.status_code,
+            detail="Erro retornado pelo serviço de clima."
+        )
+    except Exception as erro:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao consultar clima: {str(erro)}"
+        )

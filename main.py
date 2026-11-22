@@ -7,6 +7,7 @@ from db import get_neon_connection
 
 from bovtrace import router as bovtrace_router
 
+from crud_dashboard import router as dashboard_router
 from crud_usuario import router as usuario_router
 from crud import router as produtor_router
 from crud_funcionario import router as funcionario_router
@@ -37,6 +38,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
+        "https://plataforma-gestão-agro-beta.vercel.app",
         "http://127.0.0.1:5173",
     ],
     allow_credentials=True,
@@ -96,6 +98,12 @@ def test_neon():
 app.include_router(
     usuario_router,
     prefix="/usuario"
+)
+
+app.include_router(
+    dashboard_router,
+    prefix="/dashboard",
+    tags=["Dashboard"]
 )
 
 app.include_router(

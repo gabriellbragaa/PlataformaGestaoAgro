@@ -3,7 +3,7 @@ import {
     Users, Building2, Package, Handshake, Sprout, Beef, UserRound,
     BriefcaseBusiness, Warehouse, ShoppingBasket, RefreshCw, Printer,
     Download, ExternalLink, Copy, Newspaper, Landmark, ArrowRightLeft,
-    FileText, MapPin,
+    FileText, MapPin, CloudSun, Droplets, Thermometer, Wind, CloudRain
 } from "lucide-react";
 import {
     ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -11,8 +11,12 @@ import {
 } from "recharts";
 
 import api from "../services/api";
+
 import MapaCooperativas from "../components/MapaCooperativas";
-import "./Dashboard.css";
+import Clima from "../components/Clima";
+
+import "../styles/dashboard.css";
+
 
 // ============================================================
 // UTILITÁRIOS
@@ -362,56 +366,219 @@ const TEMAS = [
     ["clima", "Clima"],
 ];
 
+
 function Noticias() {
     const [tema, setTema] = useState("agro");
     const [itens, setItens] = useState([]);
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState(null);
 
+    const [clima, setClima] = useState(null);
+    const [carregandoClima, setCarregandoClima] = useState(true);
+    const [erroClima, setErroClima] = useState(null);
+
     useEffect(() => {
         let cancelado = false;
+
         setCarregando(true);
         setErro(null);
-        api.get("/dashboard/noticias", { params: { tema, limite: 8 } })
-            .then(({ data }) => !cancelado && setItens(data))
-            .catch((e) => !cancelado && setErro(e.response?.data?.detail || "Não foi possível carregar as notícias."))
-            .finally(() => !cancelado && setCarregando(false));
-        return () => { cancelado = true; };
+
+        api.get("/dashboard/noticias", {
+            params: { tema, limite: 8 }
+        })
+            .then(({ data }) => {
+                if (!cancelado) setItens(data);
+            })
+            .catch((e) => {
+                if (!cancelado) {
+                    setErro(
+                        e.response?.data?.detail ||
+                        "Não foi possível carregar as notícias."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!cancelado) setCarregando(false);
+            });
+
+        return () => {
+            cancelado = true;
+        };
     }, [tema]);
+
+    // Carregar clima independentemente das notícias
+    useEffect(() => {
+        let cancelado = false;
+
+        api.get("/dashboard/clima")
+            .then(({ data }) => {
+                if (!cancelado) setClima(data);
+            })
+            .catch((e) => {
+                if (!cancelado) {
+                    setErroClima(
+                        e.response?.data?.detail ||
+                        "Não foi possível carregar o clima."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!cancelado) setCarregandoClima(false);
+            });
+
+        return () => {
+            cancelado = true;
+        };
+    }, []);
 
     return (
         <div className="dx-box">
+
+            {/* NOTÍCIAS */}
             <div className="dx-tabs">
                 {TEMAS.map(([id, nome]) => (
-                    <button key={id} type="button"
+                    <button
+                        key={id}
+                        type="button"
                         className={`dx-tab ${tema === id ? "on" : ""}`}
-                        onClick={() => setTema(id)}>
+                        onClick={() => setTema(id)}
+                    >
                         {nome}
                     </button>
                 ))}
             </div>
 
-            {carregando && <p className="dx-muted">Carregando notícias…</p>}
-            {erro && <p style={{ color: "#dc2626" }}>{erro}</p>}
+            {carregando && (
+                <p className="dx-muted">Carregando notícias…</p>
+            )}
+
+            {erro && (
+                <p style={{ color: "#dc2626" }}>{erro}</p>
+            )}
 
             {!carregando && !erro && (
                 <ul className="dx-news">
                     {itens.map((n) => (
                         <li key={n.link}>
-                            <a href={n.link} target="_blank" rel="noopener noreferrer">{n.titulo}</a>
+                            <a
+                                href={n.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                {n.titulo}
+                            </a>
+
                             <div className="dx-muted">
                                 {n.fonte}
-                                {n.publicado_em && ` · ${new Date(n.publicado_em).toLocaleDateString("pt-BR")}`}
+                                {n.publicado_em &&
+                                    ` · ${new Date(n.publicado_em).toLocaleDateString("pt-BR")}`}
                             </div>
                         </li>
                     ))}
-                    {itens.length === 0 && <Vazio texto="Nenhuma notícia encontrada." />}
+
+                    {itens.length === 0 && (
+                        <Vazio texto="Nenhuma notícia encontrada." />
+                    )}
                 </ul>
             )}
-            <p className="dx-muted" style={{ marginTop: 8 }}>Fonte: Google Notícias. Os títulos levam à matéria original.</p>
+
+            <p className="dx-muted" style={{ marginTop: 8 }}>
+                Fonte: Google Notícias. Os títulos levam à matéria original.
+            </p>
+
+            {/* DIVISÃO ENTRE NOTÍCIAS E CLIMA */}
+            <div className="dx-clima-divisor">
+                <CloudSun size={22} />
+                <div>
+                    <h3>Monitoramento Climático</h3>
+                    <p className="dx-muted">
+                        Condições meteorológicas para atividades agrícolas
+                    </p>
+                </div>
+            </div>
+
+            {/* CLIMA */}
+            {carregandoClima && (
+                <p className="dx-muted">Carregando informações climáticas…</p>
+            )}
+
+            {erroClima && (
+                <p style={{ color: "#dc2626" }}>{erroClima}</p>
+            )}
+
+            {clima && (
+                <>
+                    <div className="dx-clima-atual">
+                        <div>
+                            <h3>{clima.cidade}</h3>
+                            <h1>{clima.temperatura ?? "--"}°C</h1>
+                            <p>{clima.condicao}</p>
+                        </div>
+
+                        <CloudSun size={48} />
+                    </div>
+
+                    <div className="dx-clima-indicadores">
+                        <div>
+                            <Droplets size={20} />
+                            <span>Umidade</span>
+                            <strong>{clima.umidade ?? "--"}%</strong>
+                        </div>
+
+                        <div>
+                            <Wind size={20} />
+                            <span>Vento</span>
+                            <strong>{clima.vento ?? "--"} km/h</strong>
+                        </div>
+
+                        <div>
+                            <Thermometer size={20} />
+                            <span>Sensação</span>
+                            <strong>{clima.sensacao ?? "--"}°C</strong>
+                        </div>
+                    </div>
+
+                    <h3>Previsão dos próximos dias</h3>
+
+                    <div className="dx-previsao">
+                        {(clima.previsao || []).map((dia) => (
+                            <div
+                                className="dx-previsao-item"
+                                key={dia.data}
+                            >
+                                <strong>
+                                    {new Date(
+                                        dia.data + "T12:00:00"
+                                    ).toLocaleDateString("pt-BR", {
+                                        weekday: "short",
+                                        day: "2-digit",
+                                        month: "2-digit"
+                                    })}
+                                </strong>
+
+                                <span>{dia.condicao}</span>
+
+                                <span>
+                                    {dia.temp_min}° / {dia.temp_max}°
+                                </span>
+
+                                <small>
+                                    Chuva: {dia.chuva ?? "--"}%
+                                </small>
+                            </div>
+                        ))}
+                    </div>
+                </>
+            )}
+
+            <p className="dx-muted" style={{ marginTop: 10 }}>
+                Fonte meteorológica: Visual Crossing.
+            </p>
+
         </div>
     );
 }
+
 
 // ============================================================
 // ÓRGÃOS PÚBLICOS
@@ -487,25 +654,25 @@ function Relatorios({ dados }) {
             nome: "pessoas-por-cooperativa",
             titulo: "Pessoas por cooperativa",
             colunas: ["Cooperativa", "Cidade", "Associados", "Produtores", "Recursos"],
-            linhas: dados.pessoas_por_cooperativa.map((l) => [l.nome, l.cidade, l.associados, l.produtores, l.recursos]),
+            linhas: (dados.pessoas_por_cooperativa || []).map((l) => [l.nome, l.cidade, l.associados, l.produtores, l.recursos]),
         },
         {
             nome: "recursos",
             titulo: "Recursos por status",
             colunas: ["Status", "Quantidade", "Valor (R$)"],
-            linhas: dados.recursos_status.map((r) => [r.status, r.quantidade, r.valor]),
+            linhas: (dados.recursos_status || []).map((r) => [r.status, r.quantidade, r.valor]),
         },
         {
             nome: "produtos",
             titulo: "Produtos",
             colunas: ["Produto", "Quantidade vendida", "Unidade", "Qualidade média", "Registros"],
-            linhas: dados.produtos.map((p) => [p.nome, p.quantidade_vendida, p.unidade, p.qualidade_media, p.registros]),
+            linhas: (dados.produtos || []).map((p) => [p.nome, p.quantidade_vendida, p.unidade, p.qualidade_media, p.registros]),
         },
         {
             nome: "empresas",
             titulo: "Empresas e parcerias",
             colunas: ["Empresa", "Tempo de atuação (anos)", "Parcerias"],
-            linhas: dados.empresas.map((e) => [e.nome, e.tempo_atuacao, e.parcerias]),
+            linhas: (dados.empresas || []).map((e) => [e.nome, e.tempo_atuacao, e.parcerias]),
         },
     ];
 
@@ -639,31 +806,32 @@ function Dashboard() {
                 </div>
             </div>
 
+            {/* MAPA INDEPENDENTE: carrega mesmo se /resumo falhar */}
+            <Secao icone={MapPin} titulo="Mapa das cooperativas"
+                descricao="Localização geográfica das cooperativas cadastradas">
+                <MapaCooperativas />
+            </Secao>
+
             {dados && (
                 <>
                     <Secao icone={Users} titulo="Pessoas por cooperativa"
                         descricao="Associados e produtores vinculados a cada cooperativa">
-                        <PessoasPorCooperativa linhas={dados.pessoas_por_cooperativa} />
-                    </Secao>
-
-                    <Secao icone={MapPin} titulo="Mapa das cooperativas"
-                        descricao="Localização das cooperativas cadastradas">
-                        <MapaCooperativas />
+                        <PessoasPorCooperativa linhas={dados.pessoas_por_cooperativa || []} />
                     </Secao>
 
                     <Secao icone={Package} titulo="Gerenciamento de recursos"
                         descricao="Situação e valor dos recursos cadastrados">
-                        <Recursos status={dados.recursos_status} tipo={dados.recursos_tipo} />
+                        <Recursos status={dados.recursos_status || []} tipo={dados.recursos_tipo || []} />
                     </Secao>
 
                     <Secao icone={ShoppingBasket} titulo="Gerenciamento de produtos"
                         descricao="Volume vendido e qualidade por produto">
-                        <Produtos linhas={dados.produtos} />
+                        <Produtos linhas={dados.produtos || []} />
                     </Secao>
 
                     <Secao icone={Building2} titulo="Gerenciamento de empresas"
                         descricao="Empresas parceiras e parcerias com cooperativas">
-                        <Empresas linhas={dados.empresas} resumo={dados.empresas_resumo} total={dados.empresas} />
+                        <Empresas linhas={dados.empresas || []} resumo={dados.empresas_resumo} total={t.empresas} />
                     </Secao>
                 </>
             )}

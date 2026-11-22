@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext"; // AUTH
-import "./Acesso.css";
+import "../styles/Acesso.css";
 
 // ============================================================
 // FUNÇÕES AUXILIARES

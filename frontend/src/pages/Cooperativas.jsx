@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import "./Cooperativas.css";
+import "../styles/Cooperativas.css";
 import {
     Plus,
     Trash2,

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Search, Trash2, X } from 'lucide-react';
 import { agricultoresAPI, produtorAPI } from '../services/api';
 
+import "../styles/Agricultores.css";
+
 function Agricultores() {
     const [agricultores, setAgricultores] = useState([]);
     const [produtores, setProdutores] = useState([]);

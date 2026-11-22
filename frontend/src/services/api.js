@@ -12,6 +12,17 @@ export const usuarioAPI = {
   atualizar: (id, dados) => api.put(`/usuario/${id}`, dados),
 };
 
+export const dashboardAPI = {
+  resumo: () => api.get("/dashboard/resumo"),
+
+  cooperativasMapa: () => api.get("/dashboard/cooperativas-mapa"),
+
+  noticias: (tema = "agro", limite = 8) =>
+    api.get("/dashboard/noticias", {
+      params: { tema, limite },
+    }),
+};
+
 export const produtorAPI = {
   listar: () => api.get("/produtor"),
   buscar: (id) => api.get(`/produtor/${id}`),

@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
-import "./Pecuarista.css";
+import "../styles/Pecuarista.css";
 
 import {
     Plus,

@@ -14,6 +14,8 @@ import {
     produtorAPI
 } from "../services/api";
 
+import "../styles/Produtos.css";
+
 function Produtos() {
     const [produtos, setProdutos] = useState([]);
     const [cooperativas, setCooperativas] = useState([]);
