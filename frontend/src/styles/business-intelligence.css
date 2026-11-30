@@ -1,0 +1,146 @@
+
+.bi-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  color: #1f2937;
+}
+
+.bi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.bi-header h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.bi-header p,
+.bi-section p {
+  color: #6b7280;
+  margin-top: 6px;
+}
+
+.bi-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.bi-actions select,
+.bi-actions button {
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: white;
+}
+
+.bi-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.bi-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.bi-card,
+.bi-section {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.bi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bi-card span,
+.bi-card small {
+  color: #6b7280;
+}
+
+.bi-card strong {
+  font-size: 25px;
+  color: #166534;
+}
+
+.bi-card-icon {
+  color: #166534;
+}
+
+.bi-section h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.bi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.bi-table-wrapper {
+  overflow-x: auto;
+  margin-top: 16px;
+}
+
+.bi-table-wrapper table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.bi-table-wrapper th,
+.bi-table-wrapper td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.bi-table-wrapper th {
+  background: #f9fafb;
+}
+
+.bi-empty {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  color: #6b7280;
+}
+
+.bi-error {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.bi-footer {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .bi-container {
+    padding: 12px;
+  }
+
+  .bi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .bi-header {
+    align-items: flex-start;
+  }
+}

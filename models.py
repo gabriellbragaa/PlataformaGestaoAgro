@@ -251,12 +251,14 @@ class Empresa(BaseModel):
     cnpj: str
     nome_fantasia: Optional[str] = None
     tempo_atuacao: Optional[int] = None
+    endereco: Optional[str] = None  # Adicionando o campo endereco
 
 
 class EmpresaUpdate(BaseModel):
     cnpj: Optional[str] = None
     nome_fantasia: Optional[str] = None
     tempo_atuacao: Optional[int] = None
+    endereco: Optional[str] = None  # Adicionando o campo endereco
 
 
 from pydantic import BaseModel

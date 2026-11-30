@@ -7,6 +7,30 @@ const api = axios.create({
   },
 });
 
+// ============================================================
+// Helper de erro: o FastAPI devolve 422 como lista e os demais
+// erros como texto em error.response.data.detail
+// ============================================================
+
+export function mensagemErro(
+  error,
+  padrao = "Erro ao processar a solicitação.",
+) {
+  const detail = error?.response?.data?.detail;
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((d) => `${d.campo || d.loc?.slice(-1)[0]}: ${d.erro || d.msg}`)
+      .join("\n");
+  }
+
+  return detail || padrao;
+}
+
+// ============================================================
+// CADASTROS EXISTENTES
+// ============================================================
+
 export const usuarioAPI = {
   criar: (dados) => api.post("/usuario", dados),
   atualizar: (id, dados) => api.put(`/usuario/${id}`, dados),
@@ -36,6 +60,7 @@ export const agricultoresAPI = {
   criar: (dados) => api.post("/agricultor", dados),
   excluir: (id) => api.delete(`/agricultor/${id}`),
 };
+
 export const pecuaristaAPI = {
   listar: () => api.get("/pecuarista"),
   criar: (dados) => api.post("/pecuarista", dados),
@@ -63,6 +88,7 @@ export const empresaAPI = {
   atualizar: (id, dados) => api.put(`/empresa/${id}`, dados),
   excluir: (id) => api.delete(`/empresa/${id}`),
 };
+
 export const cooperativaAPI = {
   listar: () => api.get("/cooperativa"),
   criar: (dados) => api.post("/cooperativa", dados),
@@ -73,12 +99,16 @@ export const cooperativaAPI = {
     api.post("/cooperativa/importar", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     }),
+
+  // Integração com o CAF (API do governo)
+  situacaoCaf: (id) => api.get(`/cooperativa/${id}/situacao-caf`),
+  atualizarCnpj: (id, cnpj) => api.patch(`/cooperativa/${id}/cnpj`, { cnpj }),
 };
 
 export const clienteAPI = {
-  listar: () => api.get("/client"),
-  criar: (dados) => api.post("/client", dados),
-  buscar: (id) => api.get(`/client/${id}`),
+  listar: () => api.get("/cliente"), // CORRIGIDO: era "/client"
+  criar: (dados) => api.post("/cliente", dados),
+  buscar: (id) => api.get(`/cliente/${id}`),
 };
 
 export const funcionarioAPI = {
@@ -92,6 +122,9 @@ export const funcionarioAPI = {
 export const recursoAPI = {
   listar: () => api.get("/recurso"),
   criar: (dados) => api.post("/recurso", dados),
+  buscar: (id) => api.get(`/recurso/${id}`),
+  atualizar: (id, dados) => api.put(`/recurso/${id}`, dados),
+  excluir: (id) => api.delete(`/recurso/${id}`),
 };
 
 export const parceriaAPI = {
@@ -100,11 +133,11 @@ export const parceriaAPI = {
 };
 
 export const produtoCooperativaAPI = {
-  listar: () => api.get("/produtocooperativa"),
-  criar: (dados) => api.post("/produtocooperativa", dados),
-  buscar: (id) => api.get(`/produtocooperativa/${id}`),
-  atualizar: (id, dados) => api.put(`/produtocooperativa/${id}`, dados),
-  excluir: (id) => api.delete(`/produtocooperativa/${id}`),
+  listar: () => api.get("/produto-cooperativa"),
+  criar: (dados) => api.post("/produto-cooperativa", dados),
+  buscar: (id) => api.get(`/produto-cooperativa/${id}`),
+  atualizar: (id, dados) => api.put(`/produto-cooperativa/${id}`, dados),
+  excluir: (id) => api.delete(`/produto-cooperativa/${id}`),
 };
 
 export const associadoAPI = {
@@ -115,8 +148,15 @@ export const associadoAPI = {
   excluir: (id) => api.delete(`/associado/${id}`),
 };
 
-const crud = (base, idParam) => ({
-  listar: () => api.get(base),
+// ============================================================
+// RF06 a RF10 - helper genérico
+//   listar(params)  -> aceita filtros: listar({ id_safra: 3 })
+//   atualizar       -> envia só os campos alterados
+// ============================================================
+
+const crud = (base) => ({
+  listar: (params) => api.get(base, { params }),
+  buscar: (id) => api.get(`${base}/${id}`),
   criar: (dados) => api.post(base, dados),
   atualizar: (id, dados) => api.put(`${base}/${id}`, dados),
   excluir: (id) => api.delete(`${base}/${id}`),
@@ -126,7 +166,16 @@ export const safrasAPI = crud("/safras"); // RF06
 export const manejosAPI = crud("/manejos"); // RF06
 export const insumosAPI = crud("/insumos"); // RF07
 export const lotesAPI = crud("/lotes-insumo"); // RF07
-export const movInsumosAPI = crud("/movimentacoes-insumo"); // RF07
+
+// Movimentação é histórico: só criar e excluir (a exclusão desfaz o estoque)
+const movBase = crud("/movimentacoes-insumo");
+export const movInsumosAPI = {
+  listar: movBase.listar,
+  buscar: movBase.buscar,
+  criar: movBase.criar,
+  excluir: movBase.excluir,
+}; // RF07
+
 export const maquinasAPI = crud("/maquinas"); // RF08
 export const usoMaquinasAPI = crud("/uso-maquinas"); // RF08
 export const agendMaquinasAPI = crud("/agendamentos-maquinas"); // RF08

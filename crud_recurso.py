@@ -197,9 +197,9 @@ async def criar_recurso(rec: Recurso):
             descricao=r[4],
             id_produtor=r[5],
             id_cooperativa=r[6],
-            quantidade=float(r[7]),
+            quantidade=float(r[7]) if r[7] is not None else None,
             unidade=r[8],
-            valor=float(r[9]),
+            valor=float(r[9]) if r[9] is not None else None,
             status=r[10],
             cidade=r[11],
             estado=r[12],
@@ -234,8 +234,8 @@ async def criar_recurso(rec: Recurso):
 # LISTAR RECURSOS
 # ============================================================
 
-@router.get("/Recursos", response_model=List[Recurso])
-async def listar_recursos():
+@router.get("/")
+async def listar_recurso():
 
     conn = get_connection()
     cur = conn.cursor()

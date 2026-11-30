@@ -3,6 +3,7 @@ from typing import List
 
 from db import get_connection
 
+
 from models import (
     ProdutoCooperativaCreate,
     ProdutoCooperativaUpdate
@@ -574,3 +575,4 @@ async def excluir_produto(
 
         cur.close()
         conn.close()
+

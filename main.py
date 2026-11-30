@@ -23,6 +23,9 @@ from crud_empresa import router as empresa_router
 from crud_produtos_cadastrados import router as produto_cooperativa_router
 from crud_associado import router as associado_router
 
+# RF06 a RF10: safras, insumos, máquinas, irrigação e recebimentos
+from crud_operacoes import ROUTERS as operacoes_routers
+
 app = FastAPI(
     title="AgroLinker API",
     description="API para gerenciamento de produtores, agricultores, parcerias e recursos na Agrolinker.",
@@ -38,8 +41,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "https://plataforma-gestão-agro-beta.vercel.app",
         "http://127.0.0.1:5173",
+        # Troque pela URL exata que aparece na barra do navegador (sem acento)
+        "https://plataforma-gestao-agro-beta.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -161,7 +165,7 @@ app.include_router(
 )
 
 app.include_router(
-    bovtrace_router 
+    bovtrace_router
 )
 
 app.include_router(
@@ -169,13 +173,31 @@ app.include_router(
     prefix="/empresa",
     tags=["Empresa"]
 )
+
 app.include_router(
     produto_cooperativa_router,
     prefix="/produto-cooperativa",
     tags=["Produtos da Cooperativa"]
 )
+
 app.include_router(
     associado_router,
     prefix="/associado",
     tags=["Associado"]
-)   
+)
+
+
+# ============================================================
+# RF06 a RF10 - Safras, Insumos, Máquinas, Irrigação, Recebimentos
+# (prefixos: /safras, /manejos, /insumos, /lotes-insumo,
+#  /movimentacoes-insumo, /maquinas, /uso-maquinas,
+#  /agendamentos-maquinas, /manutencoes-maquinas,
+#  /irrigacoes, /recebimentos)
+# ============================================================
+
+for prefixo, router, tag in operacoes_routers:
+    app.include_router(
+        router,
+        prefix=prefixo,
+        tags=[tag]
+    )

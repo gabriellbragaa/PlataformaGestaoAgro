@@ -2,6 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { empresaAPI } from '../services/api';
 
+const ESTADO_INICIAL_EMPRESA = {
+    nome_fantasia: '',
+    cnpj: '',
+    tempo_atuacao: '',
+    endereco: ''
+};
+
 function Empresas() {
     const [empresas, setEmpresas] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -9,15 +16,8 @@ function Empresas() {
 
     const [modalAberto, setModalAberto] = useState(false);
     const [salvando, setSalvando] = useState(false);
-    const [novaEmpresa, setNovaEmpresa] = useState({
-        nome_fantasia: '',
-        cnpj: '',
-        tempo_atuacao: ''
-    });
+    const [novaEmpresa, setNovaEmpresa] = useState(ESTADO_INICIAL_EMPRESA);
 
-    // =====================================================
-    // FUNÇÕES DE MÁSCARA E FORMATAÇÃO DE CNPJ
-    // =====================================================
     function aplicarMascaraCNPJ(value) {
         if (!value) return '';
         return value
@@ -33,9 +33,6 @@ function Empresas() {
         return String(value || '').replace(/\D/g, '');
     }
 
-    // =====================================================
-    // CARREGAR EMPRESAS
-    // =====================================================
     async function carregarEmpresas() {
         try {
             setLoading(true);
@@ -55,9 +52,6 @@ function Empresas() {
         }
     }
 
-    // =====================================================
-    // CRIAR EMPRESA
-    // =====================================================
     async function handleCriarEmpresa(e) {
         e.preventDefault();
 
@@ -71,12 +65,13 @@ function Empresas() {
         try {
             setSalvando(true);
             await empresaAPI.criar({
-                nome_fantasia: novaEmpresa.nome_fantasia,
-                cnpj: cnpjLimpo, // Envia sem pontuação ao Backend
-                tempo_atuacao: novaEmpresa.tempo_atuacao ? parseInt(novaEmpresa.tempo_atuacao, 10) : null
+                nome_fantasia: novaEmpresa.nome_fantasia.trim(),
+                cnpj: cnpjLimpo,
+                tempo_atuacao: novaEmpresa.tempo_atuacao ? parseInt(novaEmpresa.tempo_atuacao, 10) : null,
+                endereco: novaEmpresa.endereco.trim() || null
             });
 
-            setNovaEmpresa({ nome_fantasia: '', cnpj: '', tempo_atuacao: '' });
+            setNovaEmpresa(ESTADO_INICIAL_EMPRESA);
             setModalAberto(false);
             carregarEmpresas();
         } catch (error) {
@@ -87,9 +82,6 @@ function Empresas() {
         }
     }
 
-    // =====================================================
-    // EXCLUIR EMPRESA
-    // =====================================================
     async function handleExcluir(id, nome) {
         if (!window.confirm(`Tem certeza que deseja excluir "${nome || 'esta empresa'}"?`)) return;
 
@@ -129,6 +121,7 @@ function Empresas() {
                                 <th>Nome Fantasia</th>
                                 <th>CNPJ</th>
                                 <th>Tempo de Atuação</th>
+                                <th>Endereço</th>
                                 <th style={{ textAlign: 'center', width: '80px' }}>Ações</th>
                             </tr>
                         </thead>
@@ -139,6 +132,7 @@ function Empresas() {
                                         <td style={{ fontWeight: 600 }}>{emp.nome_fantasia || '-'}</td>
                                         <td>{aplicarMascaraCNPJ(emp.cnpj)}</td>
                                         <td>{emp.tempo_atuacao ? `${emp.tempo_atuacao} anos` : '-'}</td>
+                                        <td>{emp.endereco || '-'}</td>
                                         <td style={{ textAlign: 'center' }}>
                                             <button
                                                 onClick={() => handleExcluir(emp.id_empresa, emp.nome_fantasia)}
@@ -151,7 +145,7 @@ function Empresas() {
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan="4" style={{ textAlign: 'center', padding: '1.5rem' }}>
+                                    <td colSpan="5" style={{ textAlign: 'center', padding: '1.5rem' }}>
                                         Nenhuma empresa encontrada.
                                     </td>
                                 </tr>
@@ -192,19 +186,30 @@ function Empresas() {
                                     onChange={(e) =>
                                         setNovaEmpresa({
                                             ...novaEmpresa,
-                                            cnpj: aplicarMascaraCNPJ(e.target.value) // Formata dinamicamente
+                                            cnpj: aplicarMascaraCNPJ(e.target.value)
                                         })
                                     }
                                     style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid #ccc' }}
                                 />
                             </div>
 
-                            <div style={{ marginBottom: '1.5rem' }}>
+                            <div style={{ marginBottom: '1rem' }}>
                                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>Tempo de Atuação (anos)</label>
                                 <input
                                     type="number"
                                     value={novaEmpresa.tempo_atuacao}
                                     onChange={(e) => setNovaEmpresa({ ...novaEmpresa, tempo_atuacao: e.target.value })}
+                                    style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid #ccc' }}
+                                />
+                            </div>
+
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Endereço</label>
+                                <input
+                                    type="text"
+                                    placeholder="Rua, número - Bairro, Cidade - UF"
+                                    value={novaEmpresa.endereco}
+                                    onChange={(e) => setNovaEmpresa({ ...novaEmpresa, endereco: e.target.value })}
                                     style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid #ccc' }}
                                 />
                             </div>

@@ -20,6 +20,7 @@ import {
   X,
   Leaf,
   ChevronRight,
+  ChevronDown, // MENU SUPERIOR
   Lock, // AUTH
   LogOut, // AUTH
   // Ícones das novas funcionalidades
@@ -45,24 +46,51 @@ import Funcionarios from "./pages/Funcionarios";
 import Clientes from "./pages/Clientes";
 import Recursos from "./pages/Recursos";
 import Parcerias from "./pages/Parcerias";
+import BusinessIntelligence from "./pages/BusinessIntelligence";
 
 import Insumos from "./pages/Insumos";
 import Maquinas from "./pages/Maquinas";
 import Safras from "./pages/Safras";
-import recebimentos from "./pages/Recebimentos";
+import Recebimentos from "./pages/Recebimentos"; // CORRIGIDO: componente precisa ser maiúsculo
 import Irrigacao from "./pages/Irrigacao";
 
 import "./App.css";
 import "./agro.css"; // estilos globais do sistema
 
 // AUTH: abas que qualquer visitante pode abrir
-const PUBLIC_TABS = ["home", "dashboard", "acesso", "pecuaristas", "produtores", "produtos", "agricultores", "empresas", "cooperativas", "funcionarios", "clientes", "recursos", "parcerias", "insumos", "maquinas", "safras", "recebimentos", "irrigacao"];
+const PUBLIC_TABS = [
+  "home",
+  "business-intelligence",
+  "dashboard",
+  "acesso",
+  "pecuaristas",
+  "produtores",
+  "produtos",
+  "agricultores",
+  "empresas",
+  "cooperativas",
+  "funcionarios",
+  "clientes",
+  "recursos",
+  "parcerias",
+  "insumos",
+  "maquinas",
+  "safras",
+  "recebimentos",
+  "irrigacao",
+];
 
 const pages = [
   {
     id: "dashboard",
     name: "Dashboard",
     desc: "Indicadores e visão geral da operação.",
+    icon: LayoutDashboard,
+  },
+  {
+    id: "business-intelligence",
+    name: "Business Intelligence",
+    desc: "Análises estratégicas e indicadores para apoiar decisões.",
     icon: LayoutDashboard,
   },
   {
@@ -157,6 +185,36 @@ const pages = [
   },
 ];
 
+// MENU SUPERIOR: acesso rápido por id e agrupamento dos itens
+const pagesById = Object.fromEntries(pages.map((p) => [p.id, p]));
+
+const menuGroups = [
+  { label: "Análise", ids: ["dashboard", "business-intelligence"] },
+  {
+    label: "Cadastros",
+    ids: [
+      "produtores",
+      "agricultores",
+      "pecuaristas",
+      "clientes",
+      "funcionarios",
+      "empresas",
+    ],
+  },
+  { label: "Mercado", ids: ["cooperativas", "produtos", "parcerias"] },
+  {
+    label: "Operação",
+    ids: [
+      "safras",
+      "insumos",
+      "maquinas",
+      "irrigacao",
+      "recebimentos",
+      "recursos",
+    ],
+  },
+];
+
 const features = [
   {
     icon: Search,
@@ -182,6 +240,7 @@ function App() {
   const [activeTab, setActiveTab] = useState("home");
   const [pendingTab, setPendingTab] = useState(null); // AUTH: destino desejado antes do login
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState(null); // MENU SUPERIOR: dropdown aberto
 
   // AUTH: sem login, qualquer aba privada vira "acesso".
   // Cobre também logout e sessão expirada.
@@ -198,6 +257,7 @@ function App() {
     }
 
     setMenuOpen(false);
+    setOpenGroup(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -213,6 +273,7 @@ function App() {
     setPendingTab(null);
     setActiveTab("home");
     setMenuOpen(false);
+    setOpenGroup(null);
   };
 
   const renderContent = () => {
@@ -233,6 +294,9 @@ function App() {
 
       case "dashboard":
         return <Dashboard />;
+
+      case "business-intelligence":
+        return <BusinessIntelligence />;
 
       case "produtores":
         return <Produtores />;
@@ -274,102 +338,130 @@ function App() {
         return <Safras />;
 
       case "recebimentos":
-        return <recebimentos />;
+        return <Recebimentos />;
 
       case "irrigacao":
         return <Irrigacao />;
-
 
       default:
         return <Home />;
     }
   };
 
-  // AUTH: a tela de acesso ocupa a página toda, sem sidebar
+  // AUTH: a tela de acesso ocupa a página toda, sem menu
   if (currentTab === "acesso") {
     return renderContent();
   }
 
-  // A página Home continua sendo o ponto de entrada
-  // do sistema. As demais áreas mantêm seus componentes atuais.
+  // A página Home continua sendo o ponto de entrada do sistema.
+  // As demais áreas usam o layout com menu superior.
   if (currentTab !== "home") {
     return (
-      <div className="app-container">
-        <aside className="sidebar">
-          <button
-            className="sidebar-brand brand-button"
-            onClick={() => navigate("home")}
-          >
+      <div className="app-container app-container--top">
+        {/* Fecha o dropdown ao clicar fora */}
+        {openGroup && (
+          <div
+            className="topbar-backdrop"
+            onClick={() => setOpenGroup(null)}
+          />
+        )}
+
+        <header className="topbar">
+          <button className="topbar-brand" onClick={() => navigate("home")}>
             <span className="brand-icon">
-              <Sprout size={25} />
+              <Sprout size={22} />
             </span>
             <span>
               AutoAgro<span className="brand-accent">Nordeste</span>
             </span>
           </button>
 
-          <p className="sidebar-label">MENU PRINCIPAL</p>
+          <button
+            className="topbar-toggle"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+          >
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
 
-          <nav className="sidebar-nav">
-            <button className="nav-item" onClick={() => navigate("home")}>
-              <Leaf size={18} />
+          <nav className={`topbar-nav ${menuOpen ? "open" : ""}`}>
+            <button className="topbar-link" onClick={() => navigate("home")}>
+              <Leaf size={16} />
               Início
             </button>
 
-            {pages.map((item) => {
-              const Icon = item.icon;
-              // AUTH: cadeado para visitantes nas áreas privadas
-              const bloqueado =
-                !autenticado && !PUBLIC_TABS.includes(item.id);
+            {menuGroups.map((group) => {
+              const isOpen = openGroup === group.label;
+              const isActive = group.ids.includes(currentTab);
 
               return (
-                <button
-                  key={item.id}
-                  className={`nav-item ${currentTab === item.id ? "active" : ""
-                    }`}
-                  onClick={() => navigate(item.id)}
-                >
-                  <Icon size={18} />
-                  {item.name}
-                  {bloqueado && (
-                    <Lock size={14} style={{ marginLeft: "auto" }} />
+                <div className="topbar-group" key={group.label}>
+                  <button
+                    className={`topbar-link ${isActive ? "active" : ""}`}
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenGroup(isOpen ? null : group.label)}
+                  >
+                    {group.label}
+                    <ChevronDown
+                      size={14}
+                      className={`chevron ${isOpen ? "rotated" : ""}`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="topbar-dropdown">
+                      {group.ids.map((id) => {
+                        const item = pagesById[id];
+                        const Icon = item.icon;
+                        // AUTH: cadeado para visitantes nas áreas privadas
+                        const bloqueado =
+                          !autenticado && !PUBLIC_TABS.includes(id);
+
+                        return (
+                          <button
+                            key={id}
+                            className={`dropdown-item ${currentTab === id ? "active" : ""
+                              }`}
+                            onClick={() => navigate(id)}
+                          >
+                            <Icon size={17} />
+                            <span>{item.name}</span>
+                            {bloqueado && (
+                              <Lock size={13} className="dropdown-lock" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </nav>
 
-          {/* AUTH: rodapé com Entrar / Sair */}
-          <div className="sidebar-footer">
+          {/* AUTH: Entrar / Sair */}
+          <div className="topbar-user">
             {autenticado ? (
               <>
-                <span>Olá, {user?.nome}</span>
-                <button className="nav-item" onClick={handleSair}>
-                  <LogOut size={17} />
+                <span className="topbar-hello">Olá, {user?.nome}</span>
+                <button className="topbar-link" onClick={handleSair}>
+                  <LogOut size={16} />
                   Sair
                 </button>
               </>
             ) : (
-              <button className="nav-item" onClick={() => navigate("acesso")}>
-                <ArrowRight size={17} />
+              <button
+                className="topbar-link"
+                onClick={() => navigate("acesso")}
+              >
+                <ArrowRight size={16} />
                 Entrar
               </button>
             )}
           </div>
-        </aside>
+        </header>
 
-        <main className="main-content">
-          <header className="content-topbar">
-            <button className="back-home" onClick={() => navigate("home")}>
-              <ArrowRight size={17} />
-              Voltar ao início
-            </button>
-            <span className="system-status">
-              <span className="status-dot" />
-              AutoAgroNordeste
-            </span>
-          </header>
-
+        <main className="main-content main-content--top">
           {renderContent()}
         </main>
       </div>
@@ -443,9 +535,9 @@ function App() {
             </h1>
 
             <p className="hero-description">
-              Conecte produtores, cooperativas e empresas em uma
-              plataforma desenvolvida para simplificar a gestão e
-              fortalecer o agronegócio nordestino.
+              Conecte produtores, cooperativas e empresas em uma plataforma
+              desenvolvida para simplificar a gestão e fortalecer o
+              agronegócio nordestino.
             </p>
 
             <div className="hero-actions">
@@ -489,8 +581,8 @@ function App() {
             </div>
 
             <p>
-              Explore as áreas da plataforma e encontre em um só
-              ambiente as ferramentas para organizar sua operação.
+              Explore as áreas da plataforma e encontre em um só ambiente as
+              ferramentas para organizar sua operação.
             </p>
           </div>
 
@@ -550,8 +642,8 @@ function App() {
             </h2>
 
             <p>
-              Ferramentas para organizar informações, integrar
-              participantes e apoiar decisões mais estratégicas.
+              Ferramentas para organizar informações, integrar participantes
+              e apoiar decisões mais estratégicas.
             </p>
 
             {/* AUTH: logado vai direto ao dashboard */}
@@ -593,8 +685,8 @@ function App() {
           <div>
             <h2>Um agro mais conectado começa com informação.</h2>
             <p>
-              Organize seus cadastros e acompanhe sua operação em
-              uma plataforma centralizada.
+              Organize seus cadastros e acompanhe sua operação em uma
+              plataforma centralizada.
             </p>
           </div>
 

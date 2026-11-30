@@ -356,3 +356,190 @@ async def obter_clima(cidade: str = "Quixada,CE,Brazil"):
             status_code=500,
             detail=f"Erro ao consultar clima: {str(erro)}"
         )
+# ============================================================
+# BUSINESS INTELLIGENCE — INDICADORES GERENCIAIS
+# ============================================================
+
+@router.get("/bi")
+async def business_intelligence():
+    conn = get_connection()
+
+    try:
+        # 1. INDICADORES GERAIS
+        indicadores = {
+            "total_cooperativas": _numero(
+                conn, "SELECT COUNT(*) FROM cooperativa"
+            ),
+            "total_associados": _numero(
+                conn,
+                """
+                SELECT COALESCE(SUM(quantidade_associados), 0)
+                FROM cooperativa
+                """
+            ),
+            "total_produtores": _numero(
+                conn, "SELECT COUNT(*) FROM produtor"
+            ),
+            "total_produtos": _numero(
+                conn, "SELECT COUNT(*) FROM produto_cooperativa"
+            ),
+            "total_recursos": _numero(
+                conn, "SELECT COUNT(*) FROM recurso"
+            ),
+            "volume_vendido": _numero(
+                conn,
+                """
+                SELECT COALESCE(SUM(quantidade_vendida), 0)
+                FROM produto_cooperativa
+                """
+            ),
+            "qualidade_media": _numero(
+                conn,
+                """
+                SELECT ROUND(AVG(qualidade)::numeric, 1)
+                FROM produto_cooperativa
+                """
+            ),
+            "total_empresas": _numero(
+                conn, "SELECT COUNT(*) FROM empresa"
+            ),
+            "total_parcerias": _numero(
+                conn, "SELECT COUNT(*) FROM parceria"
+            ),
+        }
+
+        # 2. PRODUTOS MAIS COMERCIALIZADOS
+        produtos = _linhas(
+            conn,
+            [
+                """
+                SELECT
+                    pc.nome,
+                    COALESCE(SUM(pc.quantidade_vendida), 0)
+                FROM produto_cooperativa pc
+                GROUP BY pc.nome
+                ORDER BY 2 DESC
+                LIMIT 10
+                """,
+                """
+                SELECT
+                    pc.nome_produto,
+                    COALESCE(SUM(pc.quantidade_vendida), 0)
+                FROM produto_cooperativa pc
+                GROUP BY pc.nome_produto
+                ORDER BY 2 DESC
+                LIMIT 10
+                """
+            ],
+            ["produto", "quantidade"]
+        )
+
+        # 3. DESEMPENHO DAS COOPERATIVAS
+        cooperativas = _linhas(
+            conn,
+            """
+            SELECT
+                c.nome,
+                COALESCE(c.quantidade_associados, 0),
+                COUNT(DISTINCT pc.id_produtor),
+                COALESCE(SUM(pc.quantidade_vendida), 0)
+            FROM cooperativa c
+            LEFT JOIN produto_cooperativa pc
+                ON pc.id_cooperativa = c.id_cooperativa
+            GROUP BY
+                c.id_cooperativa,
+                c.nome,
+                c.quantidade_associados
+            ORDER BY 4 DESC, c.nome
+            """,
+            [
+                "cooperativa",
+                "associados",
+                "produtores",
+                "volume_vendido"
+            ]
+        )
+
+        # 4. DISTRIBUIÇÃO DOS RECURSOS
+        recursos = _linhas(
+            conn,
+            """
+            SELECT
+                COALESCE(status, 'Sem status'),
+                COUNT(*)
+            FROM recurso
+            GROUP BY 1
+            ORDER BY 2 DESC
+            """,
+            ["status", "quantidade"]
+        )
+
+        # 5. DISTRIBUIÇÃO GEOGRÁFICA
+        municipios = _linhas(
+            conn,
+            """
+            SELECT
+                COALESCE(cidade, 'Não informado'),
+                COUNT(*),
+                COALESCE(SUM(quantidade_associados), 0)
+            FROM cooperativa
+            GROUP BY 1
+            ORDER BY 2 DESC
+            """,
+            ["municipio", "cooperativas", "associados"]
+        )
+
+        # 6. QUALIDADE MÉDIA DOS PRODUTOS
+        qualidade = _linhas(
+            conn,
+            [
+                """
+                SELECT
+                    pc.nome,
+                    ROUND(AVG(pc.qualidade)::numeric, 1),
+                    COUNT(*)
+                FROM produto_cooperativa pc
+                GROUP BY pc.nome
+                ORDER BY 2 DESC
+                LIMIT 10
+                """,
+                """
+                SELECT
+                    pc.nome_produto,
+                    ROUND(AVG(pc.qualidade)::numeric, 1),
+                    COUNT(*)
+                FROM produto_cooperativa pc
+                GROUP BY pc.nome_produto
+                ORDER BY 2 DESC
+                LIMIT 10
+                """
+            ],
+            ["produto", "qualidade_media", "registros"]
+        )
+
+        secoes = {
+            "produtos_mais_vendidos": produtos,
+            "cooperativas_desempenho": cooperativas,
+            "recursos_por_status": recursos,
+            "cooperativas_por_municipio": municipios,
+            "qualidade_produtos": qualidade
+        }
+
+        avisos = [
+            nome for nome, resultado in secoes.items()
+            if resultado is None
+        ]
+
+        return {
+            "gerado_em": datetime.now(timezone.utc).isoformat(),
+            "indicadores": indicadores,
+            "produtos_mais_vendidos": produtos or [],
+            "cooperativas_desempenho": cooperativas or [],
+            "recursos_por_status": recursos or [],
+            "cooperativas_por_municipio": municipios or [],
+            "qualidade_produtos": qualidade or [],
+            "avisos": avisos
+        }
+
+    finally:
+        conn.close()
