@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     ResponsiveContainer,
     BarChart, Bar,
@@ -15,13 +14,14 @@ import {
     ShoppingBasket,
     Building2,
     Package,
-    RefreshCw
+    RefreshCw,
+    MapPin,
+    Route,
+    BarChart3
 } from "lucide-react";
 
 import api from "../services/api";
 import "../styles/business-intelligence.css";
-
-
 
 const CORES = [
     "#166534",
@@ -94,11 +94,30 @@ export default function BusinessIntelligence() {
 
     const kpis = dados?.indicadores || {};
     const vendas = dados?.vendas_por_periodo || [];
-    const produtos = dados?.produtos_mais_vendidos || [];
+    const produtos = dados?.produtos_mais_comprados || dados?.produtos_mais_vendidos || [];
+    const produtores = dados?.produtores_mais_comprados || [];
     const cooperativas = dados?.cooperativas_desempenho || [];
     const recursos = dados?.recursos_por_status || [];
     const municipios = dados?.cooperativas_por_municipio || [];
+    const regioes = dados?.regioes_mais_vendem || [];
     const qualidade = dados?.qualidade_produtos || [];
+    const rotas = dados?.rotas_coleta || [];
+
+    const comparativo = useMemo(() => {
+        const topProduto = produtos[0];
+        const topProdutor = produtores[0];
+        const topRegiao = regioes[0];
+        const topCoop = [...cooperativas].sort(
+            (a, b) => Number(b.volume_vendido || 0) - Number(a.volume_vendido || 0)
+        )[0];
+
+        return {
+            topProduto,
+            topProdutor,
+            topRegiao,
+            topCoop
+        };
+    }, [produtos, produtores, regioes, cooperativas]);
 
     return (
         <main className="bi-container">
@@ -107,7 +126,7 @@ export default function BusinessIntelligence() {
                 <div>
                     <h1>Business Intelligence</h1>
                     <p>
-                        Análise gerencial e suporte à tomada de decisão
+                        Análise gerencial, logística de coleta e suporte à tomada de decisão
                         do AutoAgro Nordeste.
                     </p>
                 </div>
@@ -138,6 +157,7 @@ export default function BusinessIntelligence() {
 
             {!carregando && dados && (
                 <>
+                    {/* 1. INDICADORES PRINCIPAIS */}
                     <section className="bi-kpis">
                         <Indicador
                             titulo="Cooperativas"
@@ -175,6 +195,63 @@ export default function BusinessIntelligence() {
                         />
                     </section>
 
+                    {/* 2. ANÁLISE COMPARATIVA */}
+                    <section className="bi-section">
+                        <h2>
+                            <BarChart3 size={18} /> Análise comparativa do período
+                        </h2>
+                        <p>
+                            Comparativo entre os líderes de produto, produtor, região e cooperativa.
+                        </p>
+
+                        <div className="bi-kpis">
+                            <Indicador
+                                titulo="Produto líder"
+                                valor={comparativo.topProduto?.produto || "—"}
+                                descricao={
+                                    comparativo.topProduto
+                                        ? `${numero(comparativo.topProduto.quantidade)} unid/kg/L`
+                                        : "Sem dados no período"
+                                }
+                                Icon={ShoppingBasket}
+                            />
+
+                            <Indicador
+                                titulo="Produtor líder"
+                                valor={comparativo.topProdutor?.produtor || "—"}
+                                descricao={
+                                    comparativo.topProdutor
+                                        ? `${numero(comparativo.topProdutor.quantidade)} comprados`
+                                        : "Sem dados no período"
+                                }
+                                Icon={Users}
+                            />
+
+                            <Indicador
+                                titulo="Região líder em vendas"
+                                valor={comparativo.topRegiao?.regiao || "—"}
+                                descricao={
+                                    comparativo.topRegiao
+                                        ? `${numero(comparativo.topRegiao.volume_vendido)} vol. (${moeda(comparativo.topRegiao.faturamento)})`
+                                        : "Sem dados no período"
+                                }
+                                Icon={MapPin}
+                            />
+
+                            <Indicador
+                                titulo="Cooperativa maior volume"
+                                valor={comparativo.topCoop?.cooperativa || "—"}
+                                descricao={
+                                    comparativo.topCoop
+                                        ? `${numero(comparativo.topCoop.volume_vendido)} comercializados`
+                                        : "Sem dados no período"
+                                }
+                                Icon={Building2}
+                            />
+                        </div>
+                    </section>
+
+                    {/* 3. EVOLUÇÃO DA COMERCIALIZAÇÃO */}
                     <section className="bi-section">
                         <h2>Evolução da comercialização</h2>
                         <p>Volume de produtos comercializados ao longo do período.</p>
@@ -201,11 +278,11 @@ export default function BusinessIntelligence() {
                         )}
                     </section>
 
+                    {/* 4. PRODUTOS MAIS COMPRADOS E PRODUTORES MAIS COMPRADOS */}
                     <section className="bi-grid">
-
                         <div className="bi-section">
-                            <h2>Produtos mais comercializados</h2>
-                            <p>Ranking por volume vendido.</p>
+                            <h2>Produtos mais comprados</h2>
+                            <p>Ranking por quantidade e valor comprado pelas cooperativas.</p>
 
                             {produtos.length ? (
                                 <ResponsiveContainer width="100%" height={300}>
@@ -213,11 +290,85 @@ export default function BusinessIntelligence() {
                                         <CartesianGrid strokeDasharray="3 3" />
                                         <XAxis dataKey="produto" />
                                         <YAxis />
-                                        <Tooltip />
+                                        <Tooltip
+                                            formatter={(val, name) =>
+                                                name === "Faturamento" ? moeda(val) : numero(val)
+                                            }
+                                        />
+                                        <Legend />
+                                        <Bar
+                                            dataKey="quantidade"
+                                            name="Quantidade comprada"
+                                            fill="#16a34a"
+                                        />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            ) : (
+                                <GraficoVazio />
+                            )}
+                        </div>
+
+                        <div className="bi-section">
+                            <h2>Produtores mais comprados</h2>
+                            <p>Produtores com maior volume e receita gerada nas compras.</p>
+
+                            {produtores.length ? (
+                                <ResponsiveContainer width="100%" height={300}>
+                                    <BarChart data={produtores}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="produtor" />
+                                        <YAxis />
+                                        <Tooltip
+                                            formatter={(val, name) =>
+                                                name === "Faturamento" ? moeda(val) : numero(val)
+                                            }
+                                        />
+                                        <Legend />
                                         <Bar
                                             dataKey="quantidade"
                                             name="Quantidade"
-                                            fill="#16a34a"
+                                            fill="#166534"
+                                        />
+                                        <Bar
+                                            dataKey="faturamento"
+                                            name="Faturamento"
+                                            fill="#ca8a04"
+                                        />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            ) : (
+                                <GraficoVazio />
+                            )}
+                        </div>
+                    </section>
+
+                    {/* 5. REGIÕES QUE MAIS VENDEM E SITUAÇÃO DOS RECURSOS */}
+                    <section className="bi-grid">
+                        <div className="bi-section">
+                            <h2>Regiões que mais vendem</h2>
+                            <p>Comparação de volume vendido e faturamento por região do Ceará.</p>
+
+                            {regioes.length ? (
+                                <ResponsiveContainer width="100%" height={300}>
+                                    <BarChart data={regioes}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="regiao" />
+                                        <YAxis />
+                                        <Tooltip
+                                            formatter={(val, name) =>
+                                                name === "Faturamento" ? moeda(val) : numero(val)
+                                            }
+                                        />
+                                        <Legend />
+                                        <Bar
+                                            dataKey="volume_vendido"
+                                            name="Volume vendido"
+                                            fill="#166534"
+                                        />
+                                        <Bar
+                                            dataKey="faturamento"
+                                            name="Faturamento"
+                                            fill="#0891b2"
                                         />
                                     </BarChart>
                                 </ResponsiveContainer>
@@ -255,9 +406,98 @@ export default function BusinessIntelligence() {
                                 <GraficoVazio />
                             )}
                         </div>
-
                     </section>
 
+                    {/* 6. LOCALIZAÇÃO DOS PRODUTORES MAIS COMPRADOS */}
+                    <section className="bi-section">
+                        <h2>
+                            <MapPin size={18} /> Localização dos produtores mais comprados
+                        </h2>
+                        <p>
+                            Municípios, regiões e endereços de origem dos produtores com maior compra.
+                        </p>
+
+                        {produtores.length ? (
+                            <div className="bi-table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Produtor</th>
+                                            <th>Tipo</th>
+                                            <th>Município / Região</th>
+                                            <th>Endereço</th>
+                                            <th>Volume comprado</th>
+                                            <th>Valor total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {produtores.map((item, idx) => (
+                                            <tr key={item.id_produtor ?? `${item.produtor}-${idx}`}>
+                                                <td>{item.produtor}</td>
+                                                <td>{item.tipo || "—"}</td>
+                                                <td>
+                                                    {[item.municipio, item.regiao].filter(Boolean).join(" • ") || "—"}
+                                                </td>
+                                                <td>{item.endereco || "—"}</td>
+                                                <td>{numero(item.quantidade)}</td>
+                                                <td>{moeda(item.faturamento)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <GraficoVazio mensagem="Nenhum produtor com compras registradas no período." />
+                        )}
+                    </section>
+
+                    {/* 7. ROTAS PARA COOPERATIVAS BUSCAREM NOS PRODUTORES */}
+                    <section className="bi-section">
+                        <h2>
+                            <Route size={18} /> Rotas de coleta: cooperativas → produtores
+                        </h2>
+                        <p>
+                            Planejamento de busca de produtos nos produtores por cooperativa, região e carga.
+                        </p>
+
+                        {rotas.length ? (
+                            <div className="bi-table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Cooperativa</th>
+                                            <th>Produtor</th>
+                                            <th>Origem / Endereço</th>
+                                            <th>Região</th>
+                                            <th>Produtos</th>
+                                            <th>Carga estimada</th>
+                                            <th>Rota sugerida</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {rotas.map((rota, idx) => (
+                                            <tr key={rota.id_rota ?? `${rota.cooperativa}-${rota.produtor}-${idx}`}>
+                                                <td>{rota.cooperativa || "Sem cooperativa"}</td>
+                                                <td>{rota.produtor}</td>
+                                                <td>{rota.endereco || rota.municipio || "—"}</td>
+                                                <td>{rota.regiao || "—"}</td>
+                                                <td>{rota.produtos || "—"}</td>
+                                                <td>{numero(rota.volume_total)}</td>
+                                                <td>
+                                                    {rota.rota_sugerida ||
+                                                        `${rota.cooperativa || "Base"} → ${rota.municipio || rota.regiao || rota.produtor}`}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <GraficoVazio mensagem="Nenhuma rota de coleta disponível para o período selecionado." />
+                        )}
+                    </section>
+
+                    {/* 8. DESEMPENHO DAS COOPERATIVAS */}
                     <section className="bi-section">
                         <h2>Desempenho das cooperativas</h2>
                         <p>
@@ -289,6 +529,7 @@ export default function BusinessIntelligence() {
                         )}
                     </section>
 
+                    {/* 9. INDICADORES PARA ACOMPANHAMENTO */}
                     <section className="bi-section">
                         <h2>Indicadores para acompanhamento</h2>
 
@@ -317,8 +558,8 @@ export default function BusinessIntelligence() {
                         </div>
                     </section>
 
+                    {/* 10. MUNICÍPIOS E QUALIDADE */}
                     <section className="bi-grid">
-
                         <div className="bi-section">
                             <h2>Cooperativas por município</h2>
                             <p>Distribuição das cooperativas e associados por cidade.</p>
@@ -366,7 +607,6 @@ export default function BusinessIntelligence() {
                                 </ResponsiveContainer>
                             ) : <GraficoVazio />}
                         </div>
-
                     </section>
 
                     <footer className="bi-footer">

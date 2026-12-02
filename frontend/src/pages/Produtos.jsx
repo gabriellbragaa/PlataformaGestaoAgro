@@ -33,7 +33,8 @@ function Produtos() {
         nome_produto: "",
         qualidade: 5,
         quantidade_vendida: "",
-        unidade: "kg"
+        unidade: "kg",
+        valor: ""
     });
 
     // =========================================================
@@ -177,7 +178,8 @@ function Produtos() {
             nome_produto: "",
             qualidade: 5,
             quantidade_vendida: "",
-            unidade: "kg"
+            unidade: "kg",
+            valor: ""
         });
 
         setModalAberto(true);
@@ -197,7 +199,8 @@ function Produtos() {
             qualidade: produtocooperativa.qualidade || 5,
             quantidade_vendida:
                 produtocooperativa.quantidade_vendida ?? "",
-            unidade: produtocooperativa.unidade || "kg"
+            unidade: produtocooperativa.unidade || "kg",
+            valor: produtocooperativa.valor ?? ""
         });
 
         setModalAberto(true);
@@ -242,6 +245,14 @@ function Produtos() {
             return;
         }
 
+        if (
+            form.valor === "" ||
+            Number(form.valor) < 0
+        ) {
+            alert("Informe um valor válido.");
+            return;
+        }
+
         try {
             const dados = {
                 id_cooperativa:
@@ -260,7 +271,10 @@ function Produtos() {
                     Number(form.quantidade_vendida),
 
                 unidade:
-                    form.unidade
+                    form.unidade,
+
+                valor:
+                    Number(form.valor)
             };
 
             console.log(
@@ -289,7 +303,10 @@ function Produtos() {
                             dados.quantidade_vendida,
 
                         unidade:
-                            dados.unidade
+                            dados.unidade,
+
+                        valor:
+                            dados.valor
                     }
                 );
 
@@ -375,7 +392,7 @@ function Produtos() {
     // =========================================================
 
     function renderEstrelas(qualidade) {
-        const valor = Number(qualidade) || 0;
+        const valorEstrelas = Number(qualidade) || 0;
 
         return (
             <div className="estrelas">
@@ -384,7 +401,7 @@ function Produtos() {
                         key={numero}
                         size={17}
                         fill={
-                            numero <= valor
+                            numero <= valorEstrelas
                                 ? "currentColor"
                                 : "none"
                         }
@@ -392,6 +409,17 @@ function Produtos() {
                 ))}
             </div>
         );
+    }
+
+    // =========================================================
+    // FORMATAR MOEDA
+    // =========================================================
+
+    function formatarMoeda(valor) {
+        return Number(valor || 0).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
     }
 
     // =========================================================
@@ -495,6 +523,7 @@ function Produtos() {
                                     <th>Qualidade</th>
                                     <th>Quantidade Vendida</th>
                                     <th>Unidade</th>
+                                    <th>Valor</th>
                                     <th>Ações</th>
                                 </tr>
 
@@ -579,6 +608,14 @@ function Produtos() {
                                                         produto.unidade
                                                     }
                                                 </span>
+                                            </td>
+
+                                            <td>
+                                                <strong>
+                                                    {formatarMoeda(
+                                                        produto.valor
+                                                    )}
+                                                </strong>
                                             </td>
 
                                             <td>
@@ -884,7 +921,7 @@ function Produtos() {
 
                             </div>
 
-                            {/* QUANTIDADE + UNIDADE */}
+                            {/* QUANTIDADE + UNIDADE + VALOR */}
 
                             <div className="form-row">
 
@@ -932,8 +969,8 @@ function Produtos() {
                                             Quilograma (kg)
                                         </option>
 
-                                        <option value="litros">
-                                            Litros
+                                        <option value="litro">
+                                            Litro
                                         </option>
 
                                         <option value="unidade">
@@ -941,6 +978,29 @@ function Produtos() {
                                         </option>
 
                                     </select>
+
+                                </div>
+
+                                <div className="form-group">
+
+                                    <label>
+                                        Valor (R$) *
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        name="valor"
+                                        value={
+                                            form.valor
+                                        }
+                                        onChange={
+                                            handleChange
+                                        }
+                                        placeholder="Ex.: 5.50"
+                                        min="0"
+                                        step="0.01"
+                                        required
+                                    />
 
                                 </div>
 
@@ -952,10 +1012,8 @@ function Produtos() {
 
                                 <button
                                     type="button"
-                                    className="btn-cancelar"
-                                    onClick={
-                                        fecharModal
-                                    }
+                                    className="btn-secundario"
+                                    onClick={fecharModal}
                                 >
                                     Cancelar
                                 </button>

@@ -305,6 +305,10 @@ class ProdutoCooperativaCreate(BaseModel):
 
     unidade: str
 
+    valor: float = Field(
+        ge=0
+    )
+
 
 class ProdutoCooperativaUpdate(BaseModel):
     id_produtor: Optional[int] = None
@@ -327,6 +331,11 @@ class ProdutoCooperativaUpdate(BaseModel):
     )
 
     unidade: Optional[str] = None
+
+    valor: Optional[float] = Field(
+        default=None,
+        ge=0
+    )
 
 # ============================================================
 # ASSOCIADO

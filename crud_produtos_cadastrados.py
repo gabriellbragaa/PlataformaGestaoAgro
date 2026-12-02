@@ -1,22 +1,16 @@
 from fastapi import APIRouter, HTTPException
-from typing import List
-
 from db import get_connection
-
-
 from models import (
     ProdutoCooperativaCreate,
-    ProdutoCooperativaUpdate
+    ProdutoCooperativaUpdate,
 )
-
 
 router = APIRouter()
 
-
 UNIDADES_VALIDAS = [
     "kg",
-    "litros",
-    "unidade"
+    "litro",
+    "unidade",
 ]
 
 
@@ -26,12 +20,10 @@ UNIDADES_VALIDAS = [
 
 @router.get("")
 async def listar_produtos():
-
     conn = get_connection()
     cur = conn.cursor()
 
     try:
-
         cur.execute("""
             SELECT
                 pc.id_produto,
@@ -40,52 +32,45 @@ async def listar_produtos():
                 pc.id_produtor,
                 p.nome AS produtor,
                 p.tipo,
-                pc.nome AS nome_produto,
+                pc.nome,
                 pc.qualidade,
                 pc.quantidade_vendida,
-                pc.unidade
-
+                pc.unidade,
+                pc.valor
             FROM produto_cooperativa pc
-
             INNER JOIN cooperativa c
                 ON c.id_cooperativa = pc.id_cooperativa
-
             INNER JOIN produtor p
                 ON p.id_produtor = pc.id_produtor
-
             ORDER BY pc.id_produto;
         """)
 
         rows = cur.fetchall()
 
-        produtos = []
-
-        for row in rows:
-
-            produtos.append({
+        return [
+            {
                 "id_produto": row[0],
                 "id_cooperativa": row[1],
                 "cooperativa": row[2],
                 "id_produtor": row[3],
                 "produtor": row[4],
                 "tipo_produtor": row[5],
-                "nome_produto": row[6],
+                "nome": row[6],
                 "qualidade": row[7],
                 "quantidade_vendida": float(row[8]) if row[8] is not None else 0,
-                "unidade": row[9]
-            })
-
-        return produtos
+                "unidade": row[9],
+                "valor": float(row[10]) if row[10] is not None else 0,
+            }
+            for row in rows
+        ]
 
     except Exception as e:
-
         raise HTTPException(
             status_code=500,
             detail=f"Erro ao listar produtos: {str(e)}"
         )
 
     finally:
-
         cur.close()
         conn.close()
 
@@ -96,12 +81,10 @@ async def listar_produtos():
 
 @router.get("/{id_produto}")
 async def buscar_produto(id_produto: int):
-
     conn = get_connection()
     cur = conn.cursor()
 
     try:
-
         cur.execute("""
             SELECT
                 pc.id_produto,
@@ -110,26 +93,22 @@ async def buscar_produto(id_produto: int):
                 pc.id_produtor,
                 p.nome AS produtor,
                 p.tipo,
-                pc.nome_produto,
+                pc.nome,
                 pc.qualidade,
                 pc.quantidade_vendida,
-                pc.unidade
-
+                pc.unidade,
+                pc.valor
             FROM produto_cooperativa pc
-
             INNER JOIN cooperativa c
                 ON c.id_cooperativa = pc.id_cooperativa
-
             INNER JOIN produtor p
                 ON p.id_produtor = pc.id_produtor
-
             WHERE pc.id_produto = %s;
         """, (id_produto,))
 
         row = cur.fetchone()
 
         if not row:
-
             raise HTTPException(
                 status_code=404,
                 detail="Produto não encontrado."
@@ -142,24 +121,23 @@ async def buscar_produto(id_produto: int):
             "id_produtor": row[3],
             "produtor": row[4],
             "tipo_produtor": row[5],
-            "nome_produto": row[6],
+            "nome": row[6],
             "qualidade": row[7],
             "quantidade_vendida": float(row[8]) if row[8] is not None else 0,
-            "unidade": row[9]
+            "unidade": row[9],
+            "valor": float(row[10]) if row[10] is not None else 0,
         }
 
     except HTTPException:
         raise
 
     except Exception as e:
-
         raise HTTPException(
             status_code=500,
             detail=f"Erro ao buscar produto: {str(e)}"
         )
 
     finally:
-
         cur.close()
         conn.close()
 
@@ -169,17 +147,11 @@ async def buscar_produto(id_produto: int):
 # ============================================================
 
 @router.get("/cooperativa/{id_cooperativa}")
-async def listar_produtos_cooperativa(
-    id_cooperativa: int
-):
-
+async def listar_produtos_cooperativa(id_cooperativa: int):
     conn = get_connection()
     cur = conn.cursor()
 
     try:
-
-        # Verifica se a cooperativa existe
-
         cur.execute("""
             SELECT id_cooperativa
             FROM cooperativa
@@ -187,7 +159,6 @@ async def listar_produtos_cooperativa(
         """, (id_cooperativa,))
 
         if not cur.fetchone():
-
             raise HTTPException(
                 status_code=404,
                 detail="Cooperativa não encontrada."
@@ -201,57 +172,49 @@ async def listar_produtos_cooperativa(
                 pc.id_produtor,
                 p.nome AS produtor,
                 p.tipo,
-                pc.nome AS nome_produto,
+                pc.nome,
                 pc.qualidade,
                 pc.quantidade_vendida,
-                pc.unidade
-
+                pc.unidade,
+                pc.valor
             FROM produto_cooperativa pc
-
             INNER JOIN cooperativa c
                 ON c.id_cooperativa = pc.id_cooperativa
-
             INNER JOIN produtor p
                 ON p.id_produtor = pc.id_produtor
-
             WHERE pc.id_cooperativa = %s
-
             ORDER BY pc.id_produto;
         """, (id_cooperativa,))
 
         rows = cur.fetchall()
 
-        produtos = []
-
-        for row in rows:
-
-            produtos.append({
+        return [
+            {
                 "id_produto": row[0],
                 "id_cooperativa": row[1],
                 "cooperativa": row[2],
                 "id_produtor": row[3],
                 "produtor": row[4],
                 "tipo_produtor": row[5],
-                "nome_produto": row[6],
+                "nome": row[6],
                 "qualidade": row[7],
                 "quantidade_vendida": float(row[8]) if row[8] is not None else 0,
-                "unidade": row[9]
-            })
-
-        return produtos
+                "unidade": row[9],
+                "valor": float(row[10]) if row[10] is not None else 0,
+            }
+            for row in rows
+        ]
 
     except HTTPException:
         raise
 
     except Exception as e:
-
         raise HTTPException(
             status_code=500,
             detail=f"Erro ao listar produtos da cooperativa: {str(e)}"
         )
 
     finally:
-
         cur.close()
         conn.close()
 
@@ -261,125 +224,85 @@ async def listar_produtos_cooperativa(
 # ============================================================
 
 @router.post("")
-async def criar_produto(
-    produto: ProdutoCooperativaCreate
-):
-
+async def criar_produto(produto: ProdutoCooperativaCreate):
     if produto.unidade not in UNIDADES_VALIDAS:
-
         raise HTTPException(
             status_code=400,
-            detail=(
-                "Unidade inválida. "
-                "Use: kg, litros ou unidade."
-            )
+            detail="Unidade inválida. Use: kg, litro ou unidade."
         )
 
     conn = get_connection()
     cur = conn.cursor()
 
     try:
-
-        # --------------------------------------------
-        # Verifica cooperativa
-        # --------------------------------------------
-
         cur.execute("""
             SELECT id_cooperativa
             FROM cooperativa
             WHERE id_cooperativa = %s;
-        """, (
-            produto.id_cooperativa,
-        ))
+        """, (produto.id_cooperativa,))
 
         if not cur.fetchone():
-
             raise HTTPException(
                 status_code=404,
                 detail="Cooperativa não encontrada."
             )
 
-        # --------------------------------------------
-        # Verifica produtor
-        # --------------------------------------------
-
         cur.execute("""
-            SELECT
-                id_produtor,
-                nome
+            SELECT id_produtor, nome
             FROM produtor
             WHERE id_produtor = %s;
-        """, (
-            produto.id_produtor,
-        ))
+        """, (produto.id_produtor,))
 
-        produtor = cur.fetchone()
-
-        if not produtor:
-
+        if not cur.fetchone():
             raise HTTPException(
                 status_code=404,
                 detail="Produtor não encontrado."
             )
 
-        # --------------------------------------------
-        # Insere produto
-        # --------------------------------------------
+        valor_inserir = float(produto.valor) if getattr(produto, "valor", None) is not None else 0.0
 
         cur.execute("""
             INSERT INTO produto_cooperativa (
                 id_cooperativa,
                 id_produtor,
-                nome_produto,
+                nome,
                 qualidade,
                 quantidade_vendida,
-                unidade
+                unidade,
+                valor
             )
-
-            VALUES (
-                %s,
-                %s,
-                %s,
-                %s,
-                %s,
-                %s
-            )
-
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING id_produto;
         """, (
             produto.id_cooperativa,
             produto.id_produtor,
-            produto.nome_produto,
+            produto.nome,
             produto.qualidade,
             float(produto.quantidade_vendida) if produto.quantidade_vendida is not None else 0,
-            produto.unidade
+            produto.unidade,
+            valor_inserir,
         ))
 
         id_produto = cur.fetchone()[0]
-
         conn.commit()
 
         return {
             "msg": "Produto cadastrado com sucesso.",
-            "id_produto": id_produto
+            "id_produto": id_produto,
         }
 
     except HTTPException:
-
         conn.rollback()
         raise
 
     except Exception as e:
-
         conn.rollback()
-
         raise HTTPException(
             status_code=400,
             detail=f"Erro ao cadastrar produto: {str(e)}"
         )
 
     finally:
-
         cur.close()
         conn.close()
 
@@ -389,107 +312,63 @@ async def criar_produto(
 # ============================================================
 
 @router.put("/{id_produto}")
-async def atualizar_produto(
-    id_produto: int,
-    produto: ProdutoCooperativaUpdate
-):
-
+async def atualizar_produto(id_produto: int, produto: ProdutoCooperativaUpdate):
     conn = get_connection()
     cur = conn.cursor()
 
     try:
-
-        # --------------------------------------------
-        # Verifica produto
-        # --------------------------------------------
-
         cur.execute("""
             SELECT id_produto
             FROM produto_cooperativa
             WHERE id_produto = %s;
-        """, (
-            id_produto,
-        ))
+        """, (id_produto,))
 
         if not cur.fetchone():
-
             raise HTTPException(
                 status_code=404,
                 detail="Produto não encontrado."
             )
 
-        # --------------------------------------------
-        # Verifica unidade
-        # --------------------------------------------
-
-        if (
-            produto.unidade is not None
-            and produto.unidade not in UNIDADES_VALIDAS
-        ):
-
+        if produto.unidade is not None and produto.unidade not in UNIDADES_VALIDAS:
             raise HTTPException(
                 status_code=400,
-                detail=(
-                    "Unidade inválida. "
-                    "Use: kg, litros ou unidade."
-                )
+                detail="Unidade inválida. Use: kg, litro ou unidade."
             )
 
-        # --------------------------------------------
-        # Verifica produtor
-        # --------------------------------------------
-
         if produto.id_produtor is not None:
-
             cur.execute("""
                 SELECT id_produtor
                 FROM produtor
                 WHERE id_produtor = %s;
-            """, (
-                produto.id_produtor,
-            ))
+            """, (produto.id_produtor,))
 
             if not cur.fetchone():
-
                 raise HTTPException(
                     status_code=404,
                     detail="Produtor não encontrado."
                 )
 
-        # --------------------------------------------
-        # Atualiza
-        # --------------------------------------------
+        qtd_atualizada = float(produto.quantidade_vendida) if produto.quantidade_vendida is not None else None
+        valor_atualizado = float(produto.valor) if getattr(produto, "valor", None) is not None else None
 
         cur.execute("""
             UPDATE produto_cooperativa
-
             SET
-                id_produtor =
-                    COALESCE(%s, id_produtor),
-
-                nome_produto =
-                    COALESCE(%s, nome_produto),
-
-                qualidade =
-                    COALESCE(%s, qualidade),
-
-                quantidade_vendida =
-                    COALESCE(
-                        %s,
-                        quantidade_vendida
-                    ),
-
-                unidade =
-                    COALESCE(%s, unidade)
-
+                id_produtor = COALESCE(%s, id_produtor),
+                nome = COALESCE(%s, nome),
+                qualidade = COALESCE(%s, qualidade),
+                quantidade_vendida = COALESCE(%s, quantidade_vendida),
+                unidade = COALESCE(%s, unidade),
+                valor = COALESCE(%s, valor)
             WHERE id_produto = %s;
         """, (
             produto.id_produtor,
-            produto.nome_produto,
+            produto.nome,
             produto.qualidade,
-            float(produto.quantidade_vendida) if produto.quantidade_vendida is not None else 0,
+            qtd_atualizada,
             produto.unidade,
-            id_produto
+            valor_atualizado,
+            id_produto,
         ))
 
         conn.commit()
@@ -499,21 +378,17 @@ async def atualizar_produto(
         }
 
     except HTTPException:
-
         conn.rollback()
         raise
 
     except Exception as e:
-
         conn.rollback()
-
         raise HTTPException(
             status_code=400,
             detail=f"Erro ao atualizar produto: {str(e)}"
         )
 
     finally:
-
         cur.close()
         conn.close()
 
@@ -523,29 +398,18 @@ async def atualizar_produto(
 # ============================================================
 
 @router.delete("/{id_produto}")
-async def excluir_produto(
-    id_produto: int
-):
-
+async def excluir_produto(id_produto: int):
     conn = get_connection()
     cur = conn.cursor()
 
     try:
-
         cur.execute("""
             DELETE FROM produto_cooperativa
-
             WHERE id_produto = %s
-
             RETURNING id_produto;
-        """, (
-            id_produto,
-        ))
+        """, (id_produto,))
 
-        resultado = cur.fetchone()
-
-        if not resultado:
-
+        if not cur.fetchone():
             raise HTTPException(
                 status_code=404,
                 detail="Produto não encontrado."
@@ -558,21 +422,16 @@ async def excluir_produto(
         }
 
     except HTTPException:
-
         conn.rollback()
         raise
 
     except Exception as e:
-
         conn.rollback()
-
         raise HTTPException(
             status_code=500,
             detail=f"Erro ao excluir produto: {str(e)}"
         )
 
     finally:
-
         cur.close()
         conn.close()
-

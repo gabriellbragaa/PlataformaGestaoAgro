@@ -1,3 +1,4 @@
+import os
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -15,30 +16,33 @@ router = APIRouter()
 # AUXILIARES: cada consulta falha sem derrubar as outras
 # ============================================================
 
-def _rodar(conn, sqls):
+def _rodar(conn, sqls, params=None):
     """Tenta cada SQL da lista e devolve as linhas da primeira que funcionar."""
     if isinstance(sqls, str):
         sqls = [sqls]
     for sql in sqls:
         try:
             with conn.cursor() as cur:
-                cur.execute(sql)
+                if params is not None:
+                    cur.execute(sql, params)
+                else:
+                    cur.execute(sql)
                 return cur.fetchall()
         except Exception:
             conn.rollback()
     return None
 
 
-def _numero(conn, sqls):
-    rows = _rodar(conn, sqls)
+def _numero(conn, sqls, params=None):
+    rows = _rodar(conn, sqls, params)
     if not rows:
         return None
     valor = rows[0][0]
     return float(valor) if hasattr(valor, "as_tuple") else valor
 
 
-def _linhas(conn, sqls, campos):
-    rows = _rodar(conn, sqls)
+def _linhas(conn, sqls, campos, params=None):
+    rows = _rodar(conn, sqls, params)
     if rows is None:
         return None
     return [
@@ -67,8 +71,14 @@ async def cooperativas_mapa():
         if rows is None:
             raise HTTPException(status_code=500, detail="Erro ao listar cooperativas.")
         return [
-            {"id": r[0], "nome": r[1], "endereco": r[2],
-             "bairro": r[3], "cidade": r[4], "estado": r[5]}
+            {
+                "id": r[0],
+                "nome": r[1],
+                "endereco": r[2],
+                "bairro": r[3],
+                "cidade": r[4],
+                "estado": r[5],
+            }
             for r in rows
         ]
     finally:
@@ -106,7 +116,6 @@ async def resumo():
             ),
         }
 
-        # Pessoas por cooperativa (só contagens, sem dados pessoais)
         pessoas = _linhas(
             conn,
             [
@@ -135,7 +144,6 @@ async def resumo():
             ["id", "nome", "cidade", "associados", "produtores", "recursos"],
         )
 
-        # Recursos
         recursos_status = _linhas(
             conn,
             """
@@ -153,7 +161,6 @@ async def resumo():
             ["tipo", "quantidade"],
         )
 
-        # Produtos
         produtos = _linhas(
             conn,
             [
@@ -173,7 +180,6 @@ async def resumo():
             ["nome", "unidade", "quantidade_vendida", "qualidade_media", "registros"],
         )
 
-        # Empresas
         empresas = _linhas(
             conn,
             """
@@ -292,9 +298,10 @@ async def noticias(tema: str = "agro", limite: int = 8):
         return itens[:limite]
 
     except Exception:
-        if guardado:  # se a fonte falhar, devolve a última versão guardada
+        if guardado:
             return guardado["itens"][:limite]
         raise HTTPException(status_code=502, detail="Não foi possível obter as notícias.")
+
 
 @router.get("/noticias/clima")
 async def obter_clima(cidade: str = "Quixada,CE,Brazil"):
@@ -310,10 +317,9 @@ async def obter_clima(cidade: str = "Quixada,CE,Brazil"):
             "unitGroup": "metric",
             "include": "current,days",
             "lang": "pt",
-            "contentType": "json"
+            "contentType": "json",
         }
 
-        # Se você possuir uma chave, configure VISUAL_CROSSING_API_KEY
         chave = os.getenv("VISUAL_CROSSING_API_KEY")
         if chave:
             parametros["key"] = chave
@@ -340,32 +346,33 @@ async def obter_clima(cidade: str = "Quixada,CE,Brazil"):
                     "temp_min": dia.get("tempmin"),
                     "chuva": dia.get("precipprob"),
                     "condicao": dia.get("conditions"),
-                    "icone": dia.get("icon")
+                    "icone": dia.get("icon"),
                 }
                 for dia in dados.get("days", [])[:7]
-            ]
+            ],
         }
 
     except httpx.HTTPStatusError as erro:
         raise HTTPException(
             status_code=erro.response.status_code,
-            detail="Erro retornado pelo serviço de clima."
+            detail="Erro retornado pelo serviço de clima.",
         )
     except Exception as erro:
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao consultar clima: {str(erro)}"
+            detail=f"Erro ao consultar clima: {str(erro)}",
         )
+
+
 # ============================================================
 # BUSINESS INTELLIGENCE — INDICADORES GERENCIAIS
 # ============================================================
 
 @router.get("/bi")
-async def business_intelligence():
+async def business_intelligence(dias: int = 30):
     conn = get_connection()
 
     try:
-        # 1. INDICADORES GERAIS
         indicadores = {
             "total_cooperativas": _numero(
                 conn, "SELECT COUNT(*) FROM cooperativa"
@@ -375,7 +382,7 @@ async def business_intelligence():
                 """
                 SELECT COALESCE(SUM(quantidade_associados), 0)
                 FROM cooperativa
-                """
+                """,
             ),
             "total_produtores": _numero(
                 conn, "SELECT COUNT(*) FROM produtor"
@@ -391,14 +398,14 @@ async def business_intelligence():
                 """
                 SELECT COALESCE(SUM(quantidade_vendida), 0)
                 FROM produto_cooperativa
-                """
+                """,
             ),
             "qualidade_media": _numero(
                 conn,
                 """
                 SELECT ROUND(AVG(qualidade)::numeric, 1)
                 FROM produto_cooperativa
-                """
+                """,
             ),
             "total_empresas": _numero(
                 conn, "SELECT COUNT(*) FROM empresa"
@@ -408,14 +415,14 @@ async def business_intelligence():
             ),
         }
 
-        # 2. PRODUTOS MAIS COMERCIALIZADOS
         produtos = _linhas(
             conn,
             [
                 """
                 SELECT
                     pc.nome,
-                    COALESCE(SUM(pc.quantidade_vendida), 0)
+                    COALESCE(SUM(pc.quantidade_vendida), 0),
+                    COALESCE(SUM(pc.quantidade_vendida * COALESCE(pc.valor, 0)), 0)
                 FROM produto_cooperativa pc
                 GROUP BY pc.nome
                 ORDER BY 2 DESC
@@ -424,17 +431,37 @@ async def business_intelligence():
                 """
                 SELECT
                     pc.nome_produto,
-                    COALESCE(SUM(pc.quantidade_vendida), 0)
+                    COALESCE(SUM(pc.quantidade_vendida), 0),
+                    COALESCE(SUM(pc.quantidade_vendida * COALESCE(pc.valor, 0)), 0)
                 FROM produto_cooperativa pc
                 GROUP BY pc.nome_produto
                 ORDER BY 2 DESC
                 LIMIT 10
-                """
+                """,
             ],
-            ["produto", "quantidade"]
+            ["produto", "quantidade", "faturamento"],
         )
 
-        # 3. DESEMPENHO DAS COOPERATIVAS
+        produtores_comprados = _linhas(
+            conn,
+            """
+            SELECT
+                p.id_produtor,
+                p.nome,
+                p.tipo,
+                p.endereco,
+                COALESCE(SUM(pc.quantidade_vendida), 0),
+                COALESCE(SUM(pc.quantidade_vendida * COALESCE(pc.valor, 0)), 0)
+            FROM produtor p
+            INNER JOIN produto_cooperativa pc
+                ON pc.id_produtor = p.id_produtor
+            GROUP BY p.id_produtor, p.nome, p.tipo, p.endereco
+            ORDER BY 5 DESC, p.nome
+            LIMIT 10
+            """,
+            ["id_produtor", "produtor", "tipo", "endereco", "quantidade", "faturamento"],
+        )
+
         cooperativas = _linhas(
             conn,
             """
@@ -456,11 +483,10 @@ async def business_intelligence():
                 "cooperativa",
                 "associados",
                 "produtores",
-                "volume_vendido"
-            ]
+                "volume_vendido",
+            ],
         )
 
-        # 4. DISTRIBUIÇÃO DOS RECURSOS
         recursos = _linhas(
             conn,
             """
@@ -471,10 +497,9 @@ async def business_intelligence():
             GROUP BY 1
             ORDER BY 2 DESC
             """,
-            ["status", "quantidade"]
+            ["status", "quantidade"],
         )
 
-        # 5. DISTRIBUIÇÃO GEOGRÁFICA
         municipios = _linhas(
             conn,
             """
@@ -486,10 +511,30 @@ async def business_intelligence():
             GROUP BY 1
             ORDER BY 2 DESC
             """,
-            ["municipio", "cooperativas", "associados"]
+            ["municipio", "cooperativas", "associados"],
         )
 
-        # 6. QUALIDADE MÉDIA DOS PRODUTOS
+        regioes = _linhas(
+            conn,
+            """
+            SELECT
+                COALESCE(
+                    NULLIF(TRIM(split_part(COALESCE(c.cidade, p.endereco), '-', 2)), ''),
+                    COALESCE(c.cidade, p.endereco, 'Não informado')
+                ) AS regiao,
+                COALESCE(SUM(pc.quantidade_vendida), 0),
+                COALESCE(SUM(pc.quantidade_vendida * COALESCE(pc.valor, 0)), 0)
+            FROM produto_cooperativa pc
+            LEFT JOIN cooperativa c
+                ON c.id_cooperativa = pc.id_cooperativa
+            INNER JOIN produtor p
+                ON p.id_produtor = pc.id_produtor
+            GROUP BY 1
+            ORDER BY 2 DESC
+            """,
+            ["regiao", "volume_vendido", "faturamento"],
+        )
+
         qualidade = _linhas(
             conn,
             [
@@ -512,17 +557,85 @@ async def business_intelligence():
                 GROUP BY pc.nome_produto
                 ORDER BY 2 DESC
                 LIMIT 10
-                """
+                """,
             ],
-            ["produto", "qualidade_media", "registros"]
+            ["produto", "qualidade_media", "registros"],
+        )
+
+        rotas = _linhas(
+            conn,
+            [
+                """
+                SELECT
+                    CONCAT(COALESCE(c.id_cooperativa::text, '0'), '-', p.id_produtor::text) AS id_rota,
+                    COALESCE(c.nome, 'Sem cooperativa') AS cooperativa,
+                    p.nome AS produtor,
+                    p.endereco AS endereco,
+                    COALESCE(c.cidade, p.endereco, '—') AS regiao,
+                    STRING_AGG(DISTINCT pc.nome, ', ') AS produtos,
+                    COALESCE(SUM(pc.quantidade_vendida), 0) AS volume_total,
+                    CONCAT(
+                        COALESCE(c.nome, 'Coleta avulsa'),
+                        ' (', COALESCE(c.cidade, 'Base'), ') -> ',
+                        p.nome,
+                        ' (', COALESCE(p.endereco, 'Sem endereço'), ')'
+                    ) AS rota_sugerida
+                FROM produto_cooperativa pc
+                LEFT JOIN cooperativa c
+                    ON c.id_cooperativa = pc.id_cooperativa
+                INNER JOIN produtor p
+                    ON p.id_produtor = pc.id_produtor
+                GROUP BY c.id_cooperativa, c.nome, c.cidade, p.id_produtor, p.nome, p.endereco
+                ORDER BY volume_total DESC, cooperativa, produtor
+                LIMIT 25
+                """,
+                """
+                SELECT
+                    CONCAT(COALESCE(c.id_cooperativa::text, '0'), '-', p.id_produtor::text) AS id_rota,
+                    COALESCE(c.nome, 'Sem cooperativa') AS cooperativa,
+                    p.nome AS produtor,
+                    p.endereco AS endereco,
+                    COALESCE(c.cidade, p.endereco, '—') AS regiao,
+                    STRING_AGG(DISTINCT pc.nome_produto, ', ') AS produtos,
+                    COALESCE(SUM(pc.quantidade_vendida), 0) AS volume_total,
+                    CONCAT(
+                        COALESCE(c.nome, 'Coleta avulsa'),
+                        ' (', COALESCE(c.cidade, 'Base'), ') -> ',
+                        p.nome,
+                        ' (', COALESCE(p.endereco, 'Sem endereço'), ')'
+                    ) AS rota_sugerida
+                FROM produto_cooperativa pc
+                LEFT JOIN cooperativa c
+                    ON c.id_cooperativa = pc.id_cooperativa
+                INNER JOIN produtor p
+                    ON p.id_produtor = pc.id_produtor
+                GROUP BY c.id_cooperativa, c.nome, c.cidade, p.id_produtor, p.nome, p.endereco
+                ORDER BY volume_total DESC, cooperativa, produtor
+                LIMIT 25
+                """,
+            ],
+            [
+                "id_rota",
+                "cooperativa",
+                "produtor",
+                "endereco",
+                "regiao",
+                "produtos",
+                "volume_total",
+                "rota_sugerida",
+            ],
         )
 
         secoes = {
             "produtos_mais_vendidos": produtos,
+            "produtos_mais_comprados": produtos,
+            "produtores_mais_comprados": produtores_comprados,
+            "regioes_mais_vendem": regioes,
+            "rotas_coleta": rotas,
             "cooperativas_desempenho": cooperativas,
             "recursos_por_status": recursos,
             "cooperativas_por_municipio": municipios,
-            "qualidade_produtos": qualidade
+            "qualidade_produtos": qualidade,
         }
 
         avisos = [
@@ -532,13 +645,18 @@ async def business_intelligence():
 
         return {
             "gerado_em": datetime.now(timezone.utc).isoformat(),
+            "periodo_dias": dias,
             "indicadores": indicadores,
             "produtos_mais_vendidos": produtos or [],
+            "produtos_mais_comprados": produtos or [],
+            "produtores_mais_comprados": produtores_comprados or [],
+            "regioes_mais_vendem": regioes or [],
+            "rotas_coleta": rotas or [],
             "cooperativas_desempenho": cooperativas or [],
             "recursos_por_status": recursos or [],
             "cooperativas_por_municipio": municipios or [],
             "qualidade_produtos": qualidade or [],
-            "avisos": avisos
+            "avisos": avisos,
         }
 
     finally:
