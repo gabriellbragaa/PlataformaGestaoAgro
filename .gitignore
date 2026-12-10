@@ -2,6 +2,3 @@
 .env*
 .env
 !.env.example
-security.py
-Auth.py
-crud_usuario.py
