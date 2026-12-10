@@ -8,7 +8,7 @@ httpx
 freeze   
 python-jose[cryptography]    
 python-dotenv             
-"passlib[bcrypt]"   
+passlib[bcrypt]
                             
 
 styled-components
