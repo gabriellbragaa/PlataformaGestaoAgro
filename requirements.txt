@@ -5,6 +5,11 @@ psycopg2-binary
 pydantic
 pyjwt
 httpx
+freeze   
+python-jose[cryptography]    
+python-dotenv             
+"passlib[bcrypt]"   
+                            
 
 styled-components
 prop-types
