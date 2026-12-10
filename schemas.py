@@ -7,6 +7,7 @@ class UsuarioLogin(BaseModel):
     cpf: str = Field(min_length=11, max_length=14)
     senha: str = Field(min_length=1, max_length=1024)
 
+
 # -- USUARIO ---
 
 class UsuarioCreate(BaseModel):
@@ -40,11 +41,9 @@ class UsuarioResponse(BaseModel):
     idade: int
     telefone: str
     cpf: str
-    senha: str
 
     class Config:
         from_attributes = True
-    
 # --- PRODUTOR ---
 
 class ProdutorBase(BaseModel):

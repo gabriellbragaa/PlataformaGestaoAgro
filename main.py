@@ -101,7 +101,8 @@ def test_neon():
 
 app.include_router(
     usuario_router,
-    prefix="/usuario"
+    prefix="/usuario",
+    tags=["Usuários"]
 )
 
 app.include_router(

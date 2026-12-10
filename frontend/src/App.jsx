@@ -31,6 +31,7 @@ import {
   Scale,
 } from "lucide-react";
 
+
 import { useAuth } from "./contexts/AuthContext"; // AUTH
 
 import Home from "./pages/Home";
@@ -352,6 +353,7 @@ function App() {
   if (currentTab === "acesso") {
     return renderContent();
   }
+
 
   // A página Home continua sendo o ponto de entrada do sistema.
   // As demais áreas usam o layout com menu superior.

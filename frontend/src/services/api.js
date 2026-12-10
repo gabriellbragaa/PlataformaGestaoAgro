@@ -7,6 +7,21 @@ const api = axios.create({
   },
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url = error?.config?.url || "";
+    const isLoginRoute = url.includes("/usuario/login");
+
+    if (error?.response?.status === 401 && !isLoginRoute) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    }
+
+    return Promise.reject(error);
+  },
+);
+
 // ============================================================
 // Helper de erro: o FastAPI devolve 422 como lista e os demais
 // erros como texto em error.response.data.detail
@@ -31,11 +46,6 @@ export function mensagemErro(
 // CADASTROS EXISTENTES
 // ============================================================
 
-export const usuarioAPI = {
-  criar: (dados) => api.post("/usuario", dados),
-  atualizar: (id, dados) => api.put(`/usuario/${id}`, dados),
-};
-
 export const dashboardAPI = {
   resumo: () => api.get("/dashboard/resumo"),
 
@@ -45,6 +55,17 @@ export const dashboardAPI = {
     api.get("/dashboard/noticias", {
       params: { tema, limite },
     }),
+};
+
+export const usuarioAPI = {
+  login: (cpf, senha) => api.post("/usuario/login", { cpf, senha }),
+  logout: () => api.post("/usuario/logout"),
+  perfil: () => api.get("/usuario/perfil"),
+  criar: (dados) => api.post("/usuario", dados),
+  atualizar: (id, dados) => api.put(`/usuario/${id}`, dados),
+  buscar: (id) => api.get(`/usuario/${id}`),
+  listar: () => api.get("/usuario"),
+  excluir: (id) => api.delete(`/usuario/${id}`),
 };
 
 export const produtorAPI = {

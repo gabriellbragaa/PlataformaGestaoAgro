@@ -194,29 +194,20 @@ export default function Acesso({ onVoltar, onSucesso }) {
                 setMode("entrar"); // AUTH: leva o usuário para a aba de login
             } else {
                 // ====================================================
-                // LOGIN: POST /usuario/login
-                // Deve devolver { access_token, nome }
+                // LOGIN: usa login(cpf, senha) do AuthContext
                 // ====================================================
 
-                const resposta = await api.post("/usuario/login", {
-                    cpf: c,
-                    senha,
-                });
+                const usuario = await login(c, senha);
 
-                // AUTH: pega o token devolvido pelo backend
-                const token =
-                    resposta.data?.access_token || resposta.data?.token;
-
-                if (!token) {
+                if (!usuario) {
                     setMsg({
                         ok: false,
-                        text: "O servidor não devolveu o token. Verifique a rota /usuario/login.",
+                        text: "Não foi possível obter os dados do usuário após o login.",
                     });
-                    return; // o finally ainda desliga o loading
+                    return;
                 }
 
-                // AUTH: salva a sessão e avisa o App para sair da tela de acesso
-                login(token, { nome: resposta.data?.nome });
+                // AUTH: sessão já salva no AuthContext; avisa o App para navegar
                 onSucesso?.();
             }
         } catch (error) {

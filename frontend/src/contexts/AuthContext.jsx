@@ -1,61 +1,79 @@
-import { createContext, useContext, useEffect, useState } from "react";
+
+import {
+    createContext,
+    useContext,
+    useState
+} from "react";
+
+import api from "../services/api";
 
 const AuthContext = createContext(null);
 
-// Leitura segura do localStorage (evita erro se o JSON estiver corrompido)
-function lerUsuarioSalvo() {
-    try {
-        const salvo = localStorage.getItem("user");
-        return salvo ? JSON.parse(salvo) : null;
-    } catch {
-        return null;
-    }
-}
-
 export function AuthProvider({ children }) {
-    const [token, setToken] = useState(() => localStorage.getItem("token"));
-    const [user, setUser] = useState(lerUsuarioSalvo);
 
-    // Chamado pelo Acesso.jsx após o login bem-sucedido
-    function login(novoToken, dadosUsuario) {
-        localStorage.setItem("token", novoToken);
-        localStorage.setItem("user", JSON.stringify(dadosUsuario));
-        setToken(novoToken);
-        setUser(dadosUsuario);
+    const [token, setToken] = useState(
+        () => localStorage.getItem("token")
+    );
+
+    const [user, setUser] = useState(() => {
+        const savedUser = localStorage.getItem("user");
+
+        return savedUser
+            ? JSON.parse(savedUser)
+            : null;
+    });
+
+    async function login(cpf, senha) {
+
+        const response = await api.post("/usuario/login", {
+            cpf,
+            senha
+        });
+
+        const accessToken = response.data.access_token;
+        const usuario = response.data.usuario;
+
+        localStorage.setItem("token", accessToken);
+        localStorage.setItem(
+            "user",
+            JSON.stringify(usuario)
+        );
+
+        setToken(accessToken);
+        setUser(usuario);
+
+        return usuario;
     }
 
     function logout() {
+
         localStorage.removeItem("token");
         localStorage.removeItem("user");
+
         setToken(null);
         setUser(null);
     }
 
-    // O interceptor do api.js dispara "auth:expired" quando a API devolve 401
-    useEffect(() => {
-        const aoExpirar = () => logout();
-        window.addEventListener("auth:expired", aoExpirar);
-        return () => window.removeEventListener("auth:expired", aoExpirar);
-    }, []);
+    const isAdmin = user?.tipo_usuario === "admin";
+    const isUsuario = user?.tipo_usuario === "usuario";
 
-    const value = {
-        token,
-        user,
-        autenticado: !!token,
-        login,
-        logout,
-    };
-
-    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+    return (
+        <AuthContext.Provider
+            value={{
+                token,
+                user,
+                isAdmin,
+                isUsuario,
+                login,
+                logout,
+                authenticated: !!token
+            }}
+        >
+            {children}
+        </AuthContext.Provider>
+    );
 }
 
-// Hook de acesso ao contexto
 export function useAuth() {
-    const context = useContext(AuthContext);
-
-    if (!context) {
-        throw new Error("useAuth deve ser usado dentro de um <AuthProvider>.");
-    }
-
-    return context;
+    return useContext(AuthContext);
 }

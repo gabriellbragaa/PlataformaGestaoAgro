@@ -17,7 +17,8 @@ import {
     RefreshCw,
     MapPin,
     Route,
-    BarChart3
+    BarChart3,
+    Lightbulb
 } from "lucide-react";
 
 import api from "../services/api";
@@ -39,6 +40,159 @@ const moeda = (valor) =>
         style: "currency",
         currency: "BRL"
     });
+
+const soma = (lista, campo) =>
+    lista.reduce((acc, item) => acc + Number(item[campo] || 0), 0);
+
+const percentual = (parte, total) =>
+    total > 0
+        ? `${((Number(parte || 0) / total) * 100).toFixed(1).replace(".", ",")}%`
+        : "—";
+
+/* ------------------------------------------------------------------ */
+/* DECISÃO APOIADA                                                     */
+/* Textos idênticos aos da tabela "Componentes do dashboard e          */
+/* decisões de gestão apoiadas" do TCC.                                */
+/* ------------------------------------------------------------------ */
+const DECISOES = {
+    cartoesResumo:
+        "Dimensionar o quadro social e verificar o mínimo de associados exigido em chamadas públicas.",
+    analiseComparativa:
+        "Identificar onde está a maior geração de valor e priorizar parcerias e logística.",
+    produtosRegioes:
+        "Equilibrar a oferta e reduzir a dependência de poucos produtos ou regiões.",
+    rotasColeta:
+        "Planejar a logística e reduzir perdas de perecíveis.",
+    desempenhoCooperativas:
+        "Comparar organizações e direcionar o acompanhamento."
+};
+
+// Estilos embutidos: não é necessário alterar o arquivo .css
+const ESTILO_DECISAO = `
+.bi-decisao {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-left: 3px solid #16a34a;
+    background: #f0fdf4;
+    color: #14532d;
+    font-size: 0.875rem;
+    border-radius: 6px;
+}
+.bi-decisao svg { flex-shrink: 0; margin-top: 2px; }
+ 
+.bi-decisao-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+.bi-decisao-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px;
+    border: 1px solid #dcfce7;
+    border-left: 3px solid #16a34a;
+    border-radius: 8px;
+    background: #f0fdf4;
+}
+.bi-decisao-card span {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #166534;
+}
+.bi-decisao-card strong { font-size: 0.95rem; color: #14532d; }
+.bi-decisao-card small { color: #3f6212; line-height: 1.4; }
+`;
+
+function DecisaoApoiada({ texto }) {
+    if (!texto) return null;
+
+    return (
+        <p className="bi-decisao">
+            <Lightbulb size={16} aria-hidden="true" />
+            <span>
+                <strong>Decisão apoiada:</strong> {texto}
+            </span>
+        </p>
+    );
+}
+
+function PainelDecisao({ kpis, produtos, regioes, cooperativas, rotas }) {
+    const topProduto = produtos[0];
+    const topRegiao = regioes[0];
+    const topCoop = [...cooperativas].sort(
+        (a, b) => Number(b.volume_vendido || 0) - Number(a.volume_vendido || 0)
+    )[0];
+
+    const itens = [
+        {
+            titulo: "Quadro social",
+            indicador: `${numero(kpis.total_associados)} associados em ${numero(kpis.total_cooperativas)} cooperativas`,
+            decisao: DECISOES.cartoesResumo
+        },
+        {
+            titulo: "Geração de valor",
+            indicador: topCoop
+                ? `${topCoop.cooperativa} concentra ${percentual(topCoop.volume_vendido, soma(cooperativas, "volume_vendido"))} do volume comercializado`
+                : "Sem dados no período",
+            decisao: DECISOES.analiseComparativa
+        },
+        {
+            titulo: "Concentração da oferta",
+            indicador: topProduto || topRegiao
+                ? [
+                    topProduto &&
+                    `${topProduto.produto}: ${percentual(topProduto.quantidade, soma(produtos, "quantidade"))} entre os produtos listados`,
+                    topRegiao &&
+                    `${topRegiao.regiao}: ${percentual(topRegiao.volume_vendido, soma(regioes, "volume_vendido"))} entre as regiões listadas`
+                ].filter(Boolean).join(" | ")
+                : "Sem dados no período",
+            decisao: DECISOES.produtosRegioes
+        },
+        {
+            titulo: "Logística de coleta",
+            indicador: rotas.length
+                ? `${numero(rotas.length)} rotas, com carga estimada de ${numero(soma(rotas, "volume_total"))}`
+                : "Nenhuma rota de coleta no período",
+            decisao: DECISOES.rotasColeta
+        },
+        {
+            titulo: "Desempenho das cooperativas",
+            indicador: cooperativas.length
+                ? `${numero(cooperativas.length)} cooperativas em acompanhamento`
+                : "Sem dados no período",
+            decisao: DECISOES.desempenhoCooperativas
+        }
+    ];
+
+    return (
+        <section className="bi-section">
+            <h2>
+                <Lightbulb size={18} /> Painel de decisão
+            </h2>
+            <p>
+                Resumo dos indicadores do período e da decisão de gestão que cada um apoia.
+            </p>
+
+            <div className="bi-decisao-grid">
+                {itens.map((item) => (
+                    <article className="bi-decisao-card" key={item.titulo}>
+                        <span>{item.titulo}</span>
+                        <strong>{item.indicador}</strong>
+                        <small>
+                            <b>Decisão apoiada:</b> {item.decisao}
+                        </small>
+                    </article>
+                ))}
+            </div>
+        </section>
+    );
+}
 
 function Indicador({ titulo, valor, descricao, Icon }) {
     return (
@@ -121,6 +275,7 @@ export default function BusinessIntelligence() {
 
     return (
         <main className="bi-container">
+            <style>{ESTILO_DECISAO}</style>
 
             <header className="bi-header">
                 <div>
@@ -157,6 +312,15 @@ export default function BusinessIntelligence() {
 
             {!carregando && dados && (
                 <>
+                    {/* 0. PAINEL DE DECISÃO (une BI e tomada de decisão) */}
+                    <PainelDecisao
+                        kpis={kpis}
+                        produtos={produtos}
+                        regioes={regioes}
+                        cooperativas={cooperativas}
+                        rotas={rotas}
+                    />
+
                     {/* 1. INDICADORES PRINCIPAIS */}
                     <section className="bi-kpis">
                         <Indicador
@@ -194,6 +358,7 @@ export default function BusinessIntelligence() {
                             Icon={TrendingUp}
                         />
                     </section>
+                    <DecisaoApoiada texto={DECISOES.cartoesResumo} />
 
                     {/* 2. ANÁLISE COMPARATIVA */}
                     <section className="bi-section">
@@ -249,6 +414,8 @@ export default function BusinessIntelligence() {
                                 Icon={Building2}
                             />
                         </div>
+
+                        <DecisaoApoiada texto={DECISOES.analiseComparativa} />
                     </section>
 
                     {/* 3. EVOLUÇÃO DA COMERCIALIZAÇÃO */}
@@ -306,6 +473,8 @@ export default function BusinessIntelligence() {
                             ) : (
                                 <GraficoVazio />
                             )}
+
+                            <DecisaoApoiada texto={DECISOES.produtosRegioes} />
                         </div>
 
                         <div className="bi-section">
@@ -375,6 +544,8 @@ export default function BusinessIntelligence() {
                             ) : (
                                 <GraficoVazio />
                             )}
+
+                            <DecisaoApoiada texto={DECISOES.produtosRegioes} />
                         </div>
 
                         <div className="bi-section">
@@ -495,6 +666,8 @@ export default function BusinessIntelligence() {
                         ) : (
                             <GraficoVazio mensagem="Nenhuma rota de coleta disponível para o período selecionado." />
                         )}
+
+                        <DecisaoApoiada texto={DECISOES.rotasColeta} />
                     </section>
 
                     {/* 8. DESEMPENHO DAS COOPERATIVAS */}
@@ -527,6 +700,8 @@ export default function BusinessIntelligence() {
                         ) : (
                             <GraficoVazio />
                         )}
+
+                        <DecisaoApoiada texto={DECISOES.desempenhoCooperativas} />
                     </section>
 
                     {/* 9. INDICADORES PARA ACOMPANHAMENTO */}
@@ -556,6 +731,8 @@ export default function BusinessIntelligence() {
                                 </tbody>
                             </table>
                         </div>
+
+                        <DecisaoApoiada texto={DECISOES.desempenhoCooperativas} />
                     </section>
 
                     {/* 10. MUNICÍPIOS E QUALIDADE */}

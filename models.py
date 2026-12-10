@@ -14,6 +14,7 @@ class Usuario(Base):
     telefone = Column(String(20), nullable=False)
     cpf = Column(String(14), unique=True, nullable=False)
     senha = Column(String(100), nullable=False)
+    
 
 
 # ============================================================
