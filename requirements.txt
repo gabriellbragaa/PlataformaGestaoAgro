@@ -9,3 +9,4 @@ python-jose[cryptography]
 python-dotenv             
 passlib[bcrypt]
 psycopg[binary]
+pandas
