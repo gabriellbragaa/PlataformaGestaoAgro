@@ -15,7 +15,7 @@ import api from "../services/api";
 import MapaCooperativas from "../components/MapaCooperativas";
 import Clima from "../components/Clima";
 
-import "../styles/dashboard.css";
+import "../styles/Dashboard.css";
 
 
 // ============================================================
